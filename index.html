@@ -336,7 +336,7 @@ let s=createState(),busy=false;
 const $=id=>document.getElementById(id);
 const t=()=>T[lang];
 const escH=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pname=i=>PAWNS[i]+' '+(i===0?escH(window.CV_NAME||t().you):t().bot+' '+i);
+const pname=i=>PAWNS[i]+' '+escH((window.CV_MP_NAMES&&window.CV_MP_NAMES[i])||(i===0?(window.CV_NAME||t().you):t().bot+' '+i));
 const cname=tile=>lang==='ko'?tile.ko:tile.en;
 function log(msg){const el=$('log');el.innerHTML+=msg+'<br>';el.scrollTop=el.scrollHeight;}
 function posXY(i){ // 9x9 perimeter, start bottom-left, counterclockwise up? go right along bottom
@@ -1090,6 +1090,131 @@ function decorateOwned(){
 }
 var _rOwn=render;render=function(){_rOwn();decorateOwned();};
 render();
+})();
+</script>
+<style>
+/* ===== 모두의마블식 프리미엄 UI 레이어 ===== */
+body{background:radial-gradient(120% 90% at 50% 0%,#2b4c9b 0%,#16265c 45%,#0a1230 100%)!important;padding-bottom:118px!important}
+#wrap{max-width:560px;margin:0 auto}
+h1{text-shadow:0 3px 0 #b8860b,0 6px 18px rgba(0,0,0,.6);letter-spacing:.5px}
+#board{border:5px solid #f5c542!important;border-radius:22px!important;box-shadow:0 18px 50px rgba(0,0,0,.65),inset 0 0 0 3px #8a5a00,0 0 34px rgba(245,197,66,.35)!important;overflow:hidden}
+.tile .in{border-radius:8px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 2px 5px rgba(0,0,0,.25)}
+#center{filter:drop-shadow(0 10px 22px rgba(0,0,0,.55))}
+#dice{transform:scale(1.25)}
+#players{position:static!important}
+#players .pc{position:fixed;z-index:40;width:104px;padding:7px 9px;border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(214,228,255,.92));color:#14224d;font-size:12px;line-height:1.35;box-shadow:0 8px 22px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.7)}
+#players .pc:nth-child(1){left:8px;bottom:126px;border-color:#ffd54a}
+#players .pc:nth-child(2){left:8px;top:64px}
+#players .pc:nth-child(3){right:8px;top:64px}
+#players .pc:nth-child(4){right:8px;bottom:126px}
+#players .pc.act{outline:3px solid #ffd54a;box-shadow:0 0 0 4px rgba(255,213,74,.35),0 10px 26px rgba(0,0,0,.55);transform:scale(1.05)}
+#rollBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:50;width:min(72vw,340px);padding:17px!important;font-size:21px!important;font-weight:900;border-radius:999px!important;background:linear-gradient(180deg,#ffe082,#ffb300)!important;color:#5d3800!important;border:3px solid #fff3c4!important;box-shadow:0 10px 0 #b26a00,0 18px 34px rgba(0,0,0,.55)!important}
+#rollBtn:active{transform:translateX(-50%) translateY(6px);box-shadow:0 4px 0 #b26a00!important}
+#autoBtn{position:fixed;right:12px;bottom:70px;z-index:50;border-radius:999px!important;padding:12px 14px!important;font-weight:800}
+#gaugeWrap{position:fixed;left:50%;transform:translateX(-50%);bottom:138px;z-index:49;width:min(80vw,380px)}
+#tabBar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:linear-gradient(180deg,#1d3373,#0d1a45);border-top:2px solid #f5c542;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#tabBar button{flex:1;background:none;border:none;color:#cfe0ff;font-size:12px;font-weight:800;padding:4px 0}
+#tabBar button span{display:block;font-size:21px}
+#modalBox{border-radius:24px!important;border:3px solid #f5c542!important;box-shadow:0 24px 60px rgba(0,0,0,.7)!important;animation:pop .22s ease}
+@keyframes pop{from{transform:scale(.86);opacity:0}to{transform:scale(1);opacity:1}}
+.startCard{border:3px solid #f5c542!important;border-radius:26px!important;box-shadow:0 24px 60px rgba(0,0,0,.7)!important}
+.mpBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.mpBtns button{padding:13px 4px;border-radius:14px;font-weight:900;font-size:14px;border:2px solid #fff3c4;background:linear-gradient(180deg,#4fc3f7,#1976d2);color:#fff;box-shadow:0 5px 0 #0d47a1}
+.spin{width:54px;height:54px;margin:14px auto;border-radius:50%;border:6px solid rgba(255,255,255,.25);border-top-color:#ffd54a;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.roomCode{font-size:34px;font-weight:900;letter-spacing:6px;color:#ffd54a;text-align:center}
+.waitRow{display:flex;justify-content:space-between;padding:9px 12px;margin:6px 0;border-radius:12px;background:rgba(255,255,255,.1);font-weight:700}
+@media(max-width:430px){#players .pc{width:86px;font-size:11px}}
+</style>
+<script>
+/* ===== 멀티플레이: 자동매칭 큐 + 방 코드 + AI 채우기 (백엔드 polling, 없으면 로컬 시뮬레이션) ===== */
+(function(){
+const API=window.CV_API_BASE||'';
+const pid=localStorage.getItem('cv_pid')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('cv_pid',v);return v;})();
+let pollTimer=null,queueTimer=null;
+const me=()=>({playerId:pid,name:window.CV_NAME||localStorage.getItem('cv_name')||'Player',country:localStorage.getItem('cv_country')||'KR'});
+const AI_FILL=['🤖 서울봇','🤖 DiceBot','🤖 GlobeBot'];
+function modal(html){$('modalBox').innerHTML=html;$('modal').style.display='flex';}
+function closeModal(){$('modal').style.display='none';clearInterval(pollTimer);clearTimeout(queueTimer);}
+function startMatch(players,code){
+ window.CV_MP_NAMES=players.map(p=>p.name);
+ if(players[0]&&players[0].name){window.CV_NAME=players[0].name;}
+ closeModal();const ov=document.getElementById('startOverlay');if(ov)ov.remove();
+ scoreSubmitted=false;applyDifficulty();render();
+ log('🌐 멀티플레이 시작'+(code?' · 방 '+code:'')+' · '+players.map(p=>p.name).join(', '));
+}
+function waitingUI(title,players,code,isHost){
+ modal(`<h2>${title}</h2>${code?`<div class="roomCode">${code}</div><p style="text-align:center;opacity:.85">친구에게 이 코드를 알려주세요</p>`:''}
+ ${players.map(p=>`<div class="waitRow"><span>${escH(p.name)}${p.ai?' (AI)':''}</span><span>${p.country||''}</span></div>`).join('')}
+ ${Array.from({length:Math.max(0,4-players.length)},()=>'<div class="waitRow"><span>⏳ 대기 중…</span><span></span></div>').join('')}
+ <div class="btns">${isHost?'<button id="mpStart">▶ 시작 (빈자리 AI)</button>':''}<button class="ghost" id="mpCancel">취소</button></div>`);
+ $('mpCancel').onclick=closeModal;
+ const st=$('mpStart');if(st)st.onclick=async()=>{
+  if(API&&code){try{const r=await fetch(API+'/api/room/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,playerId:pid})});const d=await r.json();if(d.players)return startMatch(d.players,code);}catch(e){}}
+  const p=players.slice();let i=0;while(p.length<4)p.push({name:AI_FILL[i++],country:'AI',ai:true});startMatch(p,code);};
+}
+async function autoMatch(){
+ modal('<h2>🌐 자동매칭</h2><div class="spin"></div><p style="text-align:center">플레이어를 찾는 중…<br>15초 안에 안 모이면 AI가 채워요</p><div class="btns"><button class="ghost" id="mpCancel">취소</button></div>');
+ $('mpCancel').onclick=async()=>{if(API&&window._mpTicket){try{await fetch(API+'/api/match/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:window._mpTicket})});}catch(e){}}closeModal();};
+ if(API){
+  try{
+   const r=await fetch(API+'/api/match/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(me())});
+   const d=await r.json();window._mpTicket=d.ticket;
+   pollTimer=setInterval(async()=>{try{const rr=await fetch(API+'/api/match/queue?ticket='+d.ticket);const dd=await rr.json();
+    if(dd.status==='matched'){clearInterval(pollTimer);startMatch(dd.players,dd.code);}}catch(e){}},2000);
+   return;
+  }catch(e){}
+ }
+ queueTimer=setTimeout(()=>{const p=[me(),{name:AI_FILL[0],country:'AI',ai:true},{name:AI_FILL[1],country:'AI',ai:true},{name:AI_FILL[2],country:'AI',ai:true}];startMatch(p,null);},15000);
+}
+async function createRoom(){
+ if(API){try{const r=await fetch(API+'/api/room/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(me())});const d=await r.json();
+  waitingUI('🏠 방 만들기',d.players,d.code,true);
+  pollTimer=setInterval(async()=>{try{const rr=await fetch(API+'/api/room/state?code='+d.code);const dd=await rr.json();
+   if(dd.started){clearInterval(pollTimer);startMatch(dd.players,dd.code);}else waitingUI('🏠 방 만들기',dd.players,dd.code,true);}catch(e){}},2500);
+  return;}catch(e){}}
+ const code=Array.from({length:6},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
+ waitingUI('🏠 방 만들기',[me()],code,true);
+}
+function joinRoom(){
+ modal(`<h2>🔑 코드로 입장</h2><input class="search" id="joinCode" maxlength="6" placeholder="방 코드 6자리" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:4px">
+ <div class="btns"><button id="joinGo">입장</button><button class="ghost" id="mpCancel">취소</button></div>`);
+ $('mpCancel').onclick=closeModal;
+ $('joinGo').onclick=async()=>{
+  const code=$('joinCode').value.trim().toUpperCase();if(code.length!==6)return;
+  if(API){try{const r=await fetch(API+'/api/room/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,...me()})});const d=await r.json();
+   if(d.players){waitingUI('⏳ 대기실',d.players,code,false);
+    pollTimer=setInterval(async()=>{try{const rr=await fetch(API+'/api/room/state?code='+code);const dd=await rr.json();
+     if(dd.started){clearInterval(pollTimer);startMatch(dd.players,dd.code);}else waitingUI('⏳ 대기실',dd.players,dd.code,false);}catch(e){}},2500);
+    return;}}catch(e){}}
+  waitingUI('⏳ 대기실',[me()],code,false);
+ };
+}
+window.CV_MP={autoMatch,createRoom,joinRoom};
+/* 로비(시작 화면)에 멀티 버튼 주입 */
+new MutationObserver(()=>{
+ const ov=document.getElementById('startOverlay');
+ if(ov&&!ov.querySelector('.mpBtns')){
+  const d=document.createElement('div');d.className='mpBtns';
+  d.innerHTML='<button id="mpAuto">🌐 자동매칭</button><button id="mpCreate">🏠 방 만들기</button><button id="mpJoin">🔑 코드 입장</button>';
+  const sb=ov.querySelector('#startBtn');if(sb)sb.after(d);
+  d.querySelector('#mpAuto').onclick=autoMatch;
+  d.querySelector('#mpCreate').onclick=createRoom;
+  d.querySelector('#mpJoin').onclick=joinRoom;
+ }
+}).observe(document.body,{childList:true});
+/* 하단 탭바: 로비/상점/랭킹/멀티/도움 */
+const bar=document.createElement('div');bar.id='tabBar';
+bar.innerHTML='<button data-t="lobby"><span>🏠</span>로비</button><button data-t="shop"><span>⭐</span>상점</button><button data-t="rank"><span>🏆</span>랭킹</button><button data-t="mp"><span>🌐</span>멀티</button><button data-t="help"><span>📖</span>도움</button>';
+document.body.appendChild(bar);
+bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+ const t=b.dataset.t;
+ if(t==='lobby')openStart();
+ if(t==='shop'&&$('shopBtn'))$('shopBtn').click();
+ if(t==='rank')openRanking('world');
+ if(t==='mp')autoMatch();
+ if(t==='help')openTutorial(0);
+});
 })();
 </script>
 </body></html>
