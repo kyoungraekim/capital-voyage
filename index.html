@@ -1037,4 +1037,50 @@ render();
 })();
 </script>
 
+
+<style>
+/* ===== Owned tile visibility v2 ===== */
+.tile.owned .in{border:3px solid var(--own)!important;background:linear-gradient(180deg,#ffffff,var(--own) 190%)!important;box-shadow:0 0 0 2px #fff,0 0 14px var(--own),0 5px 8px #0007,inset 0 0 0 2px var(--own)!important}
+.tile.owned.mine .in{box-shadow:0 0 0 2px #fff,0 0 20px var(--own),0 0 34px var(--own),0 5px 8px #0007,inset 0 0 0 2px var(--own)!important}
+.tile.landmark .in{border-color:#f5a623!important;box-shadow:0 0 0 2px #fff7cc,0 0 22px #ffb703,0 0 38px #ffb703aa,0 5px 8px #0007,inset 0 0 18px #ffb70388!important;background:linear-gradient(180deg,#fffbe6,#ffe066 150%)!important}
+.tile .own,.tile .bld,.tile .blocks{display:none!important}
+.ownBadge{position:absolute;top:9px;right:1px;z-index:4;width:19px;height:19px;border-radius:50%;background:var(--own);border:2px solid #fff;box-shadow:0 2px 5px #0008;display:flex;align-items:center;justify-content:center;font-size:11px}
+.bldBig{position:absolute;left:50%;bottom:11px;transform:translateX(-50%);z-index:4;font-size:19px;line-height:1;filter:drop-shadow(0 2px 2px #0009);white-space:nowrap}
+.bldBig .lv{font-size:9px;font-weight:900;color:#fff;background:var(--own);border:1.5px solid #fff;border-radius:999px;padding:0 4px;vertical-align:super;text-shadow:0 1px 1px #0008}
+.tile.landmark .bldBig{font-size:25px;bottom:9px;filter:drop-shadow(0 0 7px #ffb703) drop-shadow(0 2px 2px #0009)}
+.tollTag{position:absolute;left:50%;bottom:1px;transform:translateX(-50%);z-index:4;font-size:8.5px;font-weight:900;color:#fff;background:#000000a8;border-radius:999px;padding:0 5px;white-space:nowrap}
+#ownerLegend{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin:7px 0 2px}
+#ownerLegend .lg{display:flex;align-items:center;gap:4px;background:#ffffff22;border:2px solid var(--own);border-radius:999px;padding:2px 9px 2px 3px;font-size:11.5px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000}
+#ownerLegend .dot{width:17px;height:17px;border-radius:50%;background:var(--own);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:10px}
+.pc{border-top:5px solid var(--own,#fff)!important}
+@media(max-width:520px){.bldBig{font-size:16px;bottom:10px}.tile.landmark .bldBig{font-size:21px}.ownBadge{width:16px;height:16px;font-size:9px;top:8px}#ownerLegend .lg{font-size:10.5px;padding:1px 7px 1px 2px}}
+</style>
+<script>
+/* ===== Owned tile visibility v2 (presentation only) ===== */
+(function(){
+var ICONS=['📍','🏠','🏢','🏨','👑'];
+var legend=document.createElement('div');legend.id='ownerLegend';
+var players=document.getElementById('players');
+if(players&&players.parentNode)players.parentNode.insertBefore(legend,players);
+function decorateOwned(){
+ document.querySelectorAll('.tile').forEach(function(el,i){
+  var tile=(typeof s!=='undefined'&&s.board)?s.board[i]:null;if(!tile||tile.type!=='city'||tile.owner<0)return;
+  var inner=el.querySelector('.in');if(!inner)return;
+  el.classList.add('owned');if(tile.owner===0)el.classList.add('mine');
+  if(tile.level===4)el.classList.add('landmark');
+  inner.style.setProperty('--own',PCOLORS[tile.owner]);
+  var badge=document.createElement('div');badge.className='ownBadge';badge.textContent=PAWNS[tile.owner];inner.appendChild(badge);
+  var b=document.createElement('div');b.className='bldBig';
+  b.innerHTML=ICONS[tile.level]+'<span class="lv">Lv'+tile.level+'</span>';inner.appendChild(b);
+  var toll=document.createElement('div');toll.className='tollTag';toll.textContent='💰'+tollOf(s,i);inner.appendChild(toll);
+ });
+ document.querySelectorAll('.pc').forEach(function(card,i){card.style.setProperty('--own',PCOLORS[i]);});
+ legend.innerHTML=s.players.map(function(p){
+  return '<span class="lg" style="--own:'+PCOLORS[p.i]+'"><span class="dot">'+PAWNS[p.i]+'</span>'+pname(p.i)+' · 🏙️'+ownedCities(s,p.i).length+'</span>';
+ }).join('');
+}
+var _rOwn=render;render=function(){_rOwn();decorateOwned();};
+render();
+})();
+</script>
 </body></html>
