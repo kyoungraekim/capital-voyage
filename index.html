@@ -523,8 +523,241 @@ render();
 log((lang==='ko'?'🎉 축제 수도 3곳: ':'🎉 Festival capitals: ')+s.board.filter(x=>x.type==='city'&&x.festival).map(cname).join(', '));
 </script>
 <script>
+/* ===== Graphics + i18n + tutorial + difficulty + autoplay + ranking + country (presentation layer) ===== */
+window.CV_API_BASE=''; // set to Cloudflare Worker URL after deploy (Stars + global ranking)
+const LANGS=[['ko','한국어','🇰🇷'],['en','English','🇺🇸'],['hi','हिन्दी','🇮🇳'],['ru','Русский','🇷🇺'],['id','Bahasa Indonesia','🇮🇩'],['pt','Português','🇧🇷']];
+T.hi={sub:'बड़े Telegram देशों की राजधानियों का बोर्ड गेम',roll:'🎲 दबाकर छोड़ें',hint:'गेज को ज़ोन में छोड़ें तो वही नंबर आने की संभावना बढ़ेगी',you:'आप',bot:'बॉट',turn:' की बारी',cash:'💰',salary:'वेतन +',toll:'टोल',buy:'खरीदें',skip:'छोड़ें',upgrade:'बनाएँ',acquire:'अधिग्रहण',expo:'एक्सपो लगाएँ',travel:'विश्व यात्रा',chance:'चांस',island:'द्वीप पर फँसे!',tax:'कर',win:'जीते!',again:'फिर खेलें',level:['ज़मीन','विला','इमारत','होटल','लैंडमार्क'],fest:'🎉उत्सव ×2',price:'कीमत',tollNow:'टोल',owner:'मालिक',none:'कोई नहीं',chooseCity:'शहर चुनें',islandQ:'द्वीप से निकलें',escapeFee:'200 देकर निकलें',escapeCard:'एस्केप कार्ड इस्तेमाल करें',waitRoll:'डबल के लिए रोल करें',help:'<b>नियम</b><br>• गेज ज़ोन (2–5/6–8/9–12) में छोड़ें। डबल = फिर रोल, तीन डबल = द्वीप!<br>• खाली राजधानी खरीदकर विला→इमारत→होटल→लैंडमार्क बनाएँ।<br>• विरोधी के शहर पर टोल दें, फिर अधिग्रहण कर सकते हैं।<br>• एक रंग के 3 शहर = टोल ×2। 3 मोनोपॉली / पूरी लाइन / 4 पर्यटन राजधानी = तुरंत जीत!<br>• उत्सव शहर टोल ×2, एक्सपो ×2–×5। विश्व यात्रा से कहीं भी उड़ें (100)। स्टार्ट पार = वेतन 300।',chanceNames:{angel:'👼 एंजेल कार्ड (एक बार टोल मुफ़्त)',escape:'🗝️ द्वीप एस्केप कार्ड',salary:'💸 अगला वेतन ×2',donation:'🎁 सब आपको 50 देते हैं',bonus:'💵 बोनस 200',tax:'🧾 कर 150',island:'🏝️ द्वीप भेजे गए',travel:'✈️ विश्व यात्रा निमंत्रण',expoMove:'🎪 एक्सपो शहर भेजे गए',swap:'🔀 शहर अदला-बदली!',downgrade:'📉 विरोधी इमारत घटी',upgrade:'🏗️ मुफ़्त अपग्रेड'},winTypes:{triple:'ट्रिपल मोनोपॉली',line:'लाइन मोनोपॉली',tourism:'पर्यटन मोनोपॉली',bankruptcy:'आख़िरी बचे'}};
+T.ru={sub:'Настольная игра столиц крупных стран Telegram',roll:'🎲 Удерживайте и отпустите',hint:'Отпустите шкалу в зоне, чтобы выпало нужное число',you:'Вы',bot:'Бот',turn:' — ход',cash:'💰',salary:'Зарплата +',toll:'Пошлина',buy:'Купить',skip:'Пропустить',upgrade:'Строить',acquire:'Выкупить',expo:'Провести Экспо',travel:'Кругосветка',chance:'Шанс',island:'Вы на острове!',tax:'Налог',win:'побеждает!',again:'Играть снова',level:['Земля','Вилла','Здание','Отель','Достопримечательность'],fest:'🎉Фестиваль ×2',price:'Цена',tollNow:'Пошлина',owner:'Владелец',none:'Нет',chooseCity:'Выберите город',islandQ:'Покинуть остров',escapeFee:'Заплатить 200',escapeCard:'Карта побега',waitRoll:'Бросить на дубль',help:'<b>Правила</b><br>• Отпускайте шкалу в зоне (2–5/6–8/9–12). Дубль = ещё бросок, три дубля = остров!<br>• Покупайте столицы и стройте: вилла→здание→отель→достопримечательность.<br>• Платите пошлину соперникам, затем можно выкупить город.<br>• 3 города одного цвета = пошлина ×2. 3 монополии / вся линия / 4 турстолицы = мгновенная победа!<br>• Фестиваль ×2, Экспо ×2–×5. Кругосветка — перелёт куда угодно (100). Старт = зарплата 300.',chanceNames:{angel:'👼 Карта ангела (пошлина бесплатно)',escape:'🗝️ Карта побега с острова',salary:'💸 Следующая зарплата ×2',donation:'🎁 Все платят вам 50',bonus:'💵 Бонус 200',tax:'🧾 Налог 150',island:'🏝️ Отправлены на остров',travel:'✈️ Приглашение в кругосветку',expoMove:'🎪 Перенос в город Экспо',swap:'🔀 Обмен городами!',downgrade:'📉 Здание соперника понижено',upgrade:'🏗️ Бесплатное улучшение'},winTypes:{triple:'Тройная монополия',line:'Линейная монополия',tourism:'Туристическая монополия',bankruptcy:'Последний выживший'}};
+T.id={sub:'Game papan ibu kota negara besar Telegram',roll:'🎲 Tahan & lepas dadu',hint:'Lepas gauge di zona untuk mengincar angka itu',you:'Kamu',bot:'Bot',turn:' giliran',cash:'💰',salary:'Gaji +',toll:'Tol',buy:'Beli',skip:'Lewati',upgrade:'Bangun',acquire:'Ambil alih',expo:'Adakan Expo',travel:'Keliling Dunia',chance:'Kesempatan',island:'Terdampar di pulau!',tax:'Pajak',win:'menang!',again:'Main lagi',level:['Tanah','Vila','Gedung','Hotel','Landmark'],fest:'🎉Festival ×2',price:'Harga',tollNow:'Tol',owner:'Pemilik',none:'Tidak ada',chooseCity:'Pilih kota',islandQ:'Keluar dari pulau',escapeFee:'Bayar 200',escapeCard:'Pakai kartu kabur',waitRoll:'Lempar cari dobel',help:'<b>Aturan</b><br>• Lepas gauge di zona (2–5/6–8/9–12). Dobel = lempar lagi, tiga dobel = pulau!<br>• Beli ibu kota kosong dan bangun Vila→Gedung→Hotel→Landmark.<br>• Bayar tol di kota lawan, lalu bisa ambil alih.<br>• 3 kota satu warna = tol ×2. 3 monopoli / satu garis penuh / 4 ibu kota wisata = menang langsung!<br>• Festival ×2, Expo ×2–×5. Keliling Dunia terbang ke mana saja (100). Lewat Start = gaji 300.',chanceNames:{angel:'👼 Kartu malaikat (tol gratis sekali)',escape:'🗝️ Kartu kabur pulau',salary:'💸 Gaji berikutnya ×2',donation:'🎁 Semua bayar kamu 50',bonus:'💵 Bonus 200',tax:'🧾 Pajak 150',island:'🏝️ Dikirim ke pulau',travel:'✈️ Undangan Keliling Dunia',expoMove:'🎪 Dipindah ke kota Expo',swap:'🔀 Tukar kota!',downgrade:'📉 Gedung lawan turun',upgrade:'🏗️ Upgrade gratis'},winTypes:{triple:'Monopoli rangkap tiga',line:'Monopoli garis',tourism:'Monopoli wisata',bankruptcy:'Bertahan terakhir'}};
+T.pt={sub:'Jogo de tabuleiro das capitais dos grandes países do Telegram',roll:'🎲 Segure e solte os dados',hint:'Solte o medidor na zona para favorecer aquele número',you:'Você',bot:'Bot',turn:' — vez',cash:'💰',salary:'Salário +',toll:'Pedágio',buy:'Comprar',skip:'Pular',upgrade:'Construir',acquire:'Adquirir',expo:'Realizar Expo',travel:'Volta ao Mundo',chance:'Sorte',island:'Preso na ilha!',tax:'Imposto',win:'vence!',again:'Jogar de novo',level:['Terreno','Vila','Prédio','Hotel','Marco'],fest:'🎉Festival ×2',price:'Preço',tollNow:'Pedágio',owner:'Dono',none:'Nenhum',chooseCity:'Escolha a cidade',islandQ:'Sair da ilha',escapeFee:'Pagar 200',escapeCard:'Usar carta de fuga',waitRoll:'Rolar por duplas',help:'<b>Regras</b><br>• Solte o medidor numa zona (2–5/6–8/9–12). Dupla = rola de novo, três duplas = ilha!<br>• Compre capitais vazias e construa Vila→Prédio→Hotel→Marco.<br>• Pague pedágio nas cidades rivais e depois adquira.<br>• 3 cidades da mesma cor = pedágio ×2. 3 monopólios / linha completa / 4 capitais turísticas = vitória imediata!<br>• Festival ×2, Expo ×2–×5. Volta ao Mundo voa para qualquer lugar (100). Passar no Início = salário 300.',chanceNames:{angel:'👼 Carta anjo (pedágio grátis)',escape:'🗝️ Carta de fuga da ilha',salary:'💸 Próximo salário ×2',donation:'🎁 Todos pagam 50 a você',bonus:'💵 Bônus 200',tax:'🧾 Imposto 150',island:'🏝️ Enviado à ilha',travel:'✈️ Convite Volta ao Mundo',expoMove:'🎪 Levado à cidade Expo',swap:'🔀 Troca de cidades!',downgrade:'📉 Prédio rival rebaixado',upgrade:'🏗️ Upgrade grátis'},winTypes:{triple:'Monopólio triplo',line:'Monopólio de linha',tourism:'Monopólio turístico',bankruptcy:'Último sobrevivente'}};
+const X={
+ko:{start:'게임 시작',how:'게임 방법',diff:'난이도',easy:'쉬움',normal:'보통',hard:'어려움',auto:'자동',autoOn:'자동 켜짐',autoOff:'자동 꺼짐',rank:'세계 랭킹',world:'세계',country:'국가별',score:'점수',search:'국가 검색',pickCountry:'나라를 선택하세요',next:'다음',prev:'이전',close:'닫기',tut:['🎲 주사위 버튼을 꾹 눌렀다 원하는 구간(2–5/6–8/9–12)에서 떼세요. 그 눈이 나올 확률이 높아요.','🏙️ 빈 수도에 도착하면 구매하고 빌라→빌딩→호텔→랜드마크까지 지을 수 있어요.','💰 남의 수도에서는 통행료를 내요. 랜드마크·관광 수도가 아니면 인수할 수도 있어요.','🏆 같은 색 3곳 독점 시 통행료 ×2. 독점 3개·한 줄 전부·관광 수도 4곳이면 즉시 승리!','🎉 축제 수도는 통행료 ×2, 엑스포는 ×2~×5. 세계여행으로 원하는 수도로 날아가세요.']},
+en:{start:'Start Game',how:'How to Play',diff:'Difficulty',easy:'Easy',normal:'Normal',hard:'Hard',auto:'Auto',autoOn:'Auto ON',autoOff:'Auto OFF',rank:'World Ranking',world:'World',country:'By Country',score:'Score',search:'Search country',pickCountry:'Pick your country',next:'Next',prev:'Back',close:'Close',tut:['🎲 Hold the dice button and release in a zone (2–5/6–8/9–12) to favor that roll.','🏙️ Land on an empty capital to buy it and build Villa→Building→Hotel→Landmark.','💰 Pay toll on rival capitals — then you may acquire them (not landmarks/tourism).','🏆 Own all 3 of a color for ×2 toll. 3 monopolies, a full line, or 4 tourism capitals wins instantly!','🎉 Festival capitals pay ×2, Expo ×2–×5. Use World Travel to fly anywhere.']},
+hi:{start:'खेल शुरू करें',how:'कैसे खेलें',diff:'कठिनाई',easy:'आसान',normal:'सामान्य',hard:'कठिन',auto:'ऑटो',autoOn:'ऑटो चालू',autoOff:'ऑटो बंद',rank:'विश्व रैंकिंग',world:'विश्व',country:'देश अनुसार',score:'स्कोर',search:'देश खोजें',pickCountry:'अपना देश चुनें',next:'आगे',prev:'पीछे',close:'बंद करें',tut:['🎲 पासा बटन दबाकर ज़ोन (2–5/6–8/9–12) में छोड़ें।','🏙️ खाली राजधानी पर खरीदकर विला→इमारत→होटल→लैंडमार्क बनाएँ।','💰 विरोधी शहर पर टोल दें, फिर अधिग्रहण कर सकते हैं।','🏆 एक रंग के 3 शहर = टोल ×2। 3 मोनोपॉली/पूरी लाइन/4 पर्यटन राजधानी = तुरंत जीत!','🎉 उत्सव ×2, एक्सपो ×2–×5। विश्व यात्रा से कहीं भी उड़ें।']},
+ru:{start:'Начать игру',how:'Как играть',diff:'Сложность',easy:'Легко',normal:'Нормально',hard:'Сложно',auto:'Авто',autoOn:'Авто ВКЛ',autoOff:'Авто ВЫКЛ',rank:'Мировой рейтинг',world:'Мир',country:'По странам',score:'Очки',search:'Поиск страны',pickCountry:'Выберите страну',next:'Далее',prev:'Назад',close:'Закрыть',tut:['🎲 Удерживайте кнопку и отпускайте в зоне (2–5/6–8/9–12).','🏙️ Покупайте столицы и стройте вилла→здание→отель→достопримечательность.','💰 Платите пошлину соперникам, затем можно выкупить город.','🏆 3 города одного цвета = ×2. 3 монополии/вся линия/4 турстолицы = победа!','🎉 Фестиваль ×2, Экспо ×2–×5. Кругосветка — перелёт куда угодно.']},
+id:{start:'Mulai Main',how:'Cara Bermain',diff:'Kesulitan',easy:'Mudah',normal:'Normal',hard:'Sulit',auto:'Otomatis',autoOn:'Otomatis ON',autoOff:'Otomatis OFF',rank:'Peringkat Dunia',world:'Dunia',country:'Per Negara',score:'Skor',search:'Cari negara',pickCountry:'Pilih negaramu',next:'Lanjut',prev:'Kembali',close:'Tutup',tut:['🎲 Tahan tombol dadu dan lepas di zona (2–5/6–8/9–12).','🏙️ Beli ibu kota kosong, bangun Vila→Gedung→Hotel→Landmark.','💰 Bayar tol di kota lawan, lalu bisa ambil alih.','🏆 3 kota satu warna = tol ×2. 3 monopoli/garis penuh/4 wisata = menang!','🎉 Festival ×2, Expo ×2–×5. Keliling Dunia ke mana saja.']},
+pt:{start:'Começar',how:'Como Jogar',diff:'Dificuldade',easy:'Fácil',normal:'Normal',hard:'Difícil',auto:'Automático',autoOn:'Auto LIGADO',autoOff:'Auto DESLIGADO',rank:'Ranking Mundial',world:'Mundo',country:'Por País',score:'Pontos',search:'Buscar país',pickCountry:'Escolha seu país',next:'Próximo',prev:'Voltar',close:'Fechar',tut:['🎲 Segure o botão e solte numa zona (2–5/6–8/9–12).','🏙️ Compre capitais e construa Vila→Prédio→Hotel→Marco.','💰 Pague pedágio aos rivais e depois adquira a cidade.','🏆 3 da mesma cor = ×2. 3 monopólios/linha/4 turísticas = vitória!','🎉 Festival ×2, Expo ×2–×5. Voe para qualquer lugar.']}};
+const x=()=>X[lang]||X.en;
+const COUNTRIES=[['KR','🇰🇷','Korea','ko'],['IN','🇮🇳','India','hi'],['RU','🇷🇺','Russia','ru'],['ID','🇮🇩','Indonesia','id'],['US','🇺🇸','USA','en'],['BR','🇧🇷','Brazil','pt'],['EG','🇪🇬','Egypt','en'],['PK','🇵🇰','Pakistan','en'],['BD','🇧🇩','Bangladesh','en'],['IR','🇮🇷','Iran','en'],['TR','🇹🇷','Türkiye','en'],['UA','🇺🇦','Ukraine','ru'],['UZ','🇺🇿','Uzbekistan','ru'],['KZ','🇰🇿','Kazakhstan','ru'],['IQ','🇮🇶','Iraq','en'],['SA','🇸🇦','Saudi Arabia','en'],['AE','🇦🇪','UAE','en'],['MY','🇲🇾','Malaysia','id'],['TH','🇹🇭','Thailand','en'],['VN','🇻🇳','Vietnam','en'],['PH','🇵🇭','Philippines','en'],['MX','🇲🇽','Mexico','pt'],['NG','🇳🇬','Nigeria','en'],['ET','🇪🇹','Ethiopia','en'],['JP','🇯🇵','Japan','en'],['CN','🇨🇳','China','en'],['GB','🇬🇧','UK','en'],['DE','🇩🇪','Germany','en'],['FR','🇫🇷','France','en'],['ES','🇪🇸','Spain','pt'],['IT','🇮🇹','Italy','en'],['AR','🇦🇷','Argentina','pt'],['CO','🇨🇴','Colombia','pt'],['ZA','🇿🇦','South Africa','en'],['KE','🇰🇪','Kenya','en'],['MM','🇲🇲','Myanmar','en'],['NP','🇳🇵','Nepal','hi'],['LK','🇱🇰','Sri Lanka','hi'],['AF','🇦🇫','Afghanistan','en'],['BY','🇧🇾','Belarus','ru']];
+let myCountry=localStorage.getItem('cv_country')||'KR',DIFF=localStorage.getItem('cv_diff')||'normal',AUTO=false,scoreSubmitted=false;
+const flagOf=c=>(COUNTRIES.find(k=>k[0]===c)||['','🌍'])[1];
+/* auto-detect Telegram language */
+(function(){const lc=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code||navigator.language||'en').slice(0,2);
+ if(T[lc])lang=lc; else lang='en';
+ const sug=COUNTRIES.find(k=>k[3]===lang); if(!localStorage.getItem('cv_country')&&sug)myCountry=sug[0];})();
+/* ===== premium graphics ===== */
+const PCOLORS=['#ffcf3f','#4cc9f0','#80ed99','#ff7b9c'];
+const style=document.createElement('style');style.textContent=`
+body{background:radial-gradient(1200px 700px at 50% -10%,#2a6fdb 0%,#123a7d 42%,#081a3d 78%,#050f26 100%) fixed;color:#fff;overflow-x:hidden}
+body:before{content:'';position:fixed;inset:0;background:radial-gradient(2px 2px at 12% 22%,#fff9,transparent),radial-gradient(1.5px 1.5px at 82% 14%,#fff8,transparent),radial-gradient(2px 2px at 68% 38%,#fff7,transparent),radial-gradient(1.5px 1.5px at 28% 64%,#fff6,transparent),radial-gradient(2px 2px at 92% 72%,#fff8,transparent);pointer-events:none}
+header h1{font-size:22px;letter-spacing:.3px;background:linear-gradient(180deg,#fff,#ffd76a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 4px #0008)}
+button{background:linear-gradient(180deg,#ffe066,#ffb703 55%,#f08c00);box-shadow:0 4px 0 #b25f00,0 8px 16px #0007,inset 0 1px 0 #fff9;border-radius:14px;transition:transform .08s,box-shadow .08s}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b25f00,0 4px 8px #0007}
+button.ghost{background:linear-gradient(180deg,#ffffff33,#ffffff14);box-shadow:inset 0 1px 0 #fff6,0 4px 10px #0005;border:1px solid #ffffff38;color:#fff}
+#board{background:linear-gradient(145deg,#1d5fb8,#0e3a7d 60%,#0a2c63);border:3px solid #ffd76a88;border-radius:22px;box-shadow:0 24px 50px #000a,inset 0 0 60px #4cc9f033,inset 0 2px 0 #fff5;padding:0}
+.tile{padding:2.5px}
+.tile .in{border-radius:10px;background:linear-gradient(180deg,#ffffff,#dcecfb 70%,#b9d4f2);box-shadow:0 3px 0 #7fa8cf,0 5px 8px #0006,inset 0 1px 0 #fff;border:2px solid #ffffffcc}
+.tile.cur .in{border-color:#ffb703;box-shadow:0 0 0 2px #ffb703,0 0 18px #ffb703cc,0 5px 8px #0006}
+.tile .bar{height:8px;border-radius:6px 6px 3px 3px;box-shadow:inset 0 1px 0 #fff9,inset 0 -2px 3px #0003}
+.tile .sky{position:absolute;left:0;right:0;bottom:0;height:46%;opacity:.5;pointer-events:none}
+.tile .nm{position:relative;z-index:1;text-shadow:0 1px 0 #fff}
+.tile .pr{position:relative;z-index:1;font-weight:700;color:#8a5a00}
+.tile .own{top:auto;bottom:14px;right:1px;background:#fff;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:10px;box-shadow:0 2px 4px #0006;z-index:2}
+.tile .bld{position:relative;z-index:1;font-size:10px;filter:drop-shadow(0 1px 1px #0005)}
+.pawns{bottom:1px;left:1px;z-index:3;display:flex}
+.token{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;font-size:10px;background:radial-gradient(circle at 32% 28%,#fff,#ffffff22 38%,transparent),var(--c);border:2px solid #fff;box-shadow:0 3px 5px #0008,inset 0 -3px 5px #0005;animation:hop .45s ease}
+@keyframes hop{0%{transform:translateY(0)}40%{transform:translateY(-7px) scale(1.12)}100%{transform:translateY(0)}}
+#center{background:radial-gradient(circle at 50% 38%,#2f8fe8cc,#0d3f86d9 62%,#082a5ee6);border-radius:20px;box-shadow:inset 0 0 50px #0007,inset 0 2px 0 #fff4;border:1px solid #ffffff30;overflow:hidden}
+#center:before{content:'🌍';position:absolute;font-size:230px;opacity:.13;top:50%;left:50%;transform:translate(-50%,-54%);animation:spin 46s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:translate(-50%,-54%) rotate(360deg)}}
+#center>*{position:relative;z-index:1}
+#dice{display:flex;gap:12px;justify-content:center;min-height:58px;align-items:center}
+.die{width:54px;height:54px;border-radius:14px;background:linear-gradient(145deg,#fff,#cfdff2);box-shadow:0 7px 0 #8fb0d4,0 12px 18px #0008,inset 0 2px 0 #fff;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;animation:shake .5s ease}
+.die i{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#5b7ba6,#10243e);place-self:center;box-shadow:inset 0 1px 2px #000}
+.die i.off{background:transparent;box-shadow:none}
+@keyframes shake{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(-14deg) translateY(-12px)}55%{transform:rotate(11deg) translateY(2px)}80%{transform:rotate(-5deg)}100%{transform:none}}
+#gaugeWrap{height:24px;border-radius:14px;background:#00000055;box-shadow:inset 0 2px 6px #000a;border:1px solid #ffffff40}
+#gauge{background:linear-gradient(90deg,#2ec4b6,#ffe066,#ff5964);box-shadow:0 0 14px #ffb703aa;border-radius:14px}
+#rollBtn{font-size:17px;padding:14px 22px;border-radius:18px}
+#autoBtn.on{background:linear-gradient(180deg,#9bf6a3,#2ec4b6);box-shadow:0 4px 0 #147d6f,0 8px 16px #0007;color:#063}
+.pc{background:linear-gradient(160deg,#ffffff26,#ffffff0d);border:2px solid #ffffff2b;border-radius:16px;box-shadow:0 8px 18px #0006,inset 0 1px 0 #fff5;padding:8px}
+.pc.act{border-color:#ffb703;box-shadow:0 0 0 2px #ffb70366,0 10px 22px #0008}
+.pc .ava{display:inline-flex;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 28%,#fff9,transparent 42%),var(--c);border:2px solid #fff;box-shadow:0 3px 6px #0007;vertical-align:-7px;margin-right:3px}
+#log{background:#04122bd9;border:1px solid #ffffff26;border-radius:16px;box-shadow:inset 0 2px 10px #000a}
+#modal{background:#020a1fb3;backdrop-filter:blur(4px)}
+#modal .box{background:linear-gradient(180deg,#ffffff,#e3eefc);border-radius:22px;box-shadow:0 24px 60px #000c,inset 0 2px 0 #fff;border:2px solid #ffd76a}
+.cityBtn{background:linear-gradient(180deg,#fff,#dbe9fa);box-shadow:0 3px 0 #9dbede;border-radius:12px;color:#16324f}
+#startOverlay{position:fixed;inset:0;z-index:20;background:radial-gradient(900px 600px at 50% -5%,#2a6fdb,#0a2450 70%);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+.startCard{width:100%;max-width:520px;background:#ffffff14;border:1px solid #ffffff38;border-radius:26px;padding:20px;box-shadow:0 30px 70px #000b;backdrop-filter:blur(8px);text-align:center}
+.startCard h1{margin:2px 0;font-size:34px;background:linear-gradient(180deg,#fff,#ffd76a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.flagGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;max-height:190px;overflow:auto;padding:4px}
+.flagBtn{background:#ffffff1c;color:#fff;box-shadow:none;border:2px solid transparent;padding:8px 2px;font-size:20px;border-radius:14px}
+.flagBtn small{display:block;font-size:9px;opacity:.9}
+.flagBtn.sel{border-color:#ffb703;background:#ffb70333}
+.seg{display:flex;gap:7px;justify-content:center;margin:10px 0}
+.seg button{flex:1}
+.seg button.sel{outline:3px solid #fff;filter:brightness(1.12)}
+input.search{width:100%;padding:11px 14px;border-radius:14px;border:1px solid #ffffff44;background:#00000033;color:#fff;font-size:15px;margin:8px 0}
+.confetti{position:fixed;top:-12px;z-index:30;width:9px;height:14px;border-radius:2px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.2}}
+.rankTabs{display:flex;gap:7px;margin:10px 0}.rankTabs button{flex:1}.rankTabs button.sel{outline:3px solid #16324f}
+.rankRow{display:flex;justify-content:space-between;padding:8px 10px;border-radius:12px;background:#ffffffb8;margin:5px 0;font-weight:700}
+@media(max-width:520px){.die{width:46px;height:46px}.tile .nm{font-size:7.6px}.token{width:14px;height:14px;font-size:8px}}
+
+header h1{background:none;color:#ffd76a;-webkit-text-fill-color:#ffd76a}
+header{gap:6px}header button{padding:8px 10px;font-size:13px}
+#wrap{perspective:1200px}
+#board{transform:rotateX(5deg);transform-origin:50% 100%}
+.tile .nm{font-size:8.2px;line-height:1.05;overflow:hidden}
+.tile .own{width:14px;height:14px;font-size:8px;bottom:15px}
+#dice{perspective:600px}
+.die{transform-style:preserve-3d;animation:dice3d .65s cubic-bezier(.2,1.6,.4,1)}
+@keyframes dice3d{0%{transform:rotateX(-70deg) rotateY(50deg) translateY(-26px) scale(.7)}60%{transform:rotateX(14deg) rotateY(-10deg) translateY(3px)}100%{transform:none}}
+.token{box-shadow:0 4px 0 #00000055,0 7px 9px #0009,inset 0 -4px 6px #0006,inset 0 2px 3px #fff}
+.tile .in{transform:translateZ(0)}
+@media(max-width:520px){header h1{font-size:18px}.tile .nm{font-size:7.4px}}
+`;document.head.appendChild(style);
+function skyline(ci,color){let r=ci*37+11;const rnd=()=>{r=(r*1103515245+12345)%2147483648;return r/2147483648;};
+ let rects='';let x=0;while(x<100){const w=9+rnd()*13,h=22+rnd()*62;rects+=`<rect x="${x}" y="${100-h}" width="${w}" height="${h}" rx="1.5"/>`;if(rnd()>.55)rects+=`<circle cx="${x+w/2}" cy="${100-h-4}" r="3.2"/>`;x+=w+2;}
+ return `<svg class="sky" viewBox="0 0 100 100" preserveAspectRatio="none"><g fill="${color}">${rects}</g></svg>`;}
+const BLDICON=['','🏠','🏢','🏨','👑'];
+const _render=render;
+render=function(){
+ document.querySelectorAll('.tile').forEach(e=>e.remove());
+ const board=$('board');
+ s.board.forEach((tile,i)=>{const[x,y]=posXY(i);const d=document.createElement('div');d.className='tile';
+  d.style.left=(x*11.11)+'%';d.style.top=(y*11.11)+'%';
+  if(s.players[s.turn].pos===i)d.classList.add('cur');
+  let inner='';
+  if(tile.type==='city'){
+   inner=`<div class="bar" style="background:linear-gradient(90deg,${GROUP_COLORS[tile.group]},${GROUP_COLORS[tile.group]}bb)"></div>${skyline(tile.ci,GROUP_COLORS[tile.group])}<div class="nm">${tile.flag}${cname(tile)}${tile.tour?'⭐':''}</div><div class="pr">💰${tile.price}</div>`+
+   (tile.owner>=0?`<div class="own" style="border:2px solid ${PCOLORS[tile.owner]}">${PAWNS[tile.owner]}</div><div class="bld">${BLDICON[tile.level].repeat(tile.level===4?1:Math.max(1,tile.level))}</div><div class="pr">${tollOf(s,i)}</div>`:'')+
+   (tile.festival?`<div class="fest">🎉</div>`:'')+(s.expo.pos===i?`<div class="expo">×${s.expo.mult}</div>`:'');
+  }else{
+   const icons={start:'🏁',island:'🏝️',expo:'🎪',travel:'✈️',chance:'🃏',tax:'🧾'};
+   const names={start:{ko:'출발',en:'START',hi:'स्टार्ट',ru:'СТАРТ',id:'MULAI',pt:'INÍCIO'},island:{ko:'무인도',en:'Island',hi:'द्वीप',ru:'Остров',id:'Pulau',pt:'Ilha'},expo:{ko:'엑스포',en:'Expo',hi:'एक्सपो',ru:'Экспо',id:'Expo',pt:'Expo'},travel:{ko:'세계여행',en:'Travel',hi:'यात्रा',ru:'Кругосветка',id:'Keliling',pt:'Viagem'},chance:{ko:'찬스',en:'Chance',hi:'चांस',ru:'Шанс',id:'Kesempatan',pt:'Sorte'},tax:{ko:'세금',en:'Tax',hi:'कर',ru:'Налог',id:'Pajak',pt:'Imposto'}};
+   inner=`<div class="nm" style="font-size:17px">${icons[tile.type]}</div><div class="nm">${(names[tile.type][lang]||names[tile.type].en)}</div>`;
+  }
+  const pawns=s.players.filter(p=>p.alive&&p.pos===i).map(p=>`<span class="token" style="--c:${PCOLORS[p.i]}">${p.i===0?flagOf(myCountry):PAWNS[p.i]}</span>`).join('');
+  d.innerHTML=`<div class="in">${inner}<div class="pawns">${pawns}</div></div>`;
+  d.onclick=()=>tileInfo(i);board.appendChild(d);});
+ $('players').innerHTML=s.players.map(p=>`<div class="pc ${s.turn===p.i&&p.alive?'act':''} ${p.alive?'':'dead'}"><span class="ava" style="--c:${PCOLORS[p.i]}">${p.i===0?flagOf(myCountry):PAWNS[p.i]}</span><b>${pname(p.i)}</b><br>${t().cash} ${p.cash}<br>🏙️ ${ownedCities(s,p.i).length} ${p.angel?'👼'+p.angel:''}${p.escape?'🗝️'+p.escape:''}${p.island?'🏝️'+p.island:''}</div>`).join('');
+ $('subtitle').textContent=t().sub;$('rollBtn').textContent=t().roll;$('hint').textContent=t().hint;
+ $('turnInfo').textContent=s.over?`🏆 ${pname(s.winner)} ${t().win} (${t().winTypes[s.winType]})`:`${pname(s.turn)}${t().turn} · R${s.round}`;
+ $('rollBtn').disabled=busy||s.over||s.turn!==0||AUTO;
+ $('langBtn').textContent=(LANGS.find(l=>l[0]===lang)||[])[2]+' '+lang.toUpperCase();
+ const ab=$('autoBtn');if(ab){ab.textContent='🤖 '+x().auto+(AUTO?' ON':' OFF');ab.classList.toggle('on',AUTO);}
+};
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+showDice=function(r){$('dice').innerHTML=[r.d1,r.d2].map(v=>`<div class="die">${Array.from({length:9},(_,i)=>`<i class="${PIPS[v].includes(i)?'':'off'}"></i>`).join('')}</div>`).join('');
+ if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred(r.double?'heavy':'light');};
+function confetti(n=70){const cols=['#ffb703','#4cc9f0','#80ed99','#ff7b9c','#c77dff','#fff'];
+ for(let i=0;i<n;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'vw';
+ d.style.background=cols[i%cols.length];d.style.animationDuration=(1.4+Math.random()*1.6)+'s';d.style.animationDelay=(Math.random()*.5)+'s';
+ document.body.appendChild(d);setTimeout(()=>d.remove(),3600);}}
+const _describe=describe;
+describe=function(ev){_describe(ev);if(ev.some(e=>e.k==='buy'||e.k==='acquire'))confetti(36);};
+/* ===== difficulty ===== */
+const _aiPower=aiPower,_aiDecide=aiDecide;
+aiPower=function(s,p){if(p.i===0||DIFF==='normal')return _aiPower(s,p);
+ if(DIFF==='easy')return Math.random()<0.55?Math.random()*100:_aiPower(s,p);
+ const base=_aiPower(s,p);return base<38?19:base<70?54:85;}; // hard: exact zone centers
+aiDecide=function(s,p,dec,ev){if(p.i!==0&&DIFF==='easy'&&dec&&(dec.type==='buy'||dec.type==='acquire')&&Math.random()<0.45)return null;
+ return _aiDecide(s,p,dec,ev);};
+function applyDifficulty(){const botCash={easy:1500,normal:2000,hard:2600}[DIFF];
+ s.players.forEach(p=>{if(p.i>0)p.cash=botCash;});if(DIFF==='easy')s.players[0].cash=2200;}
+/* ===== autoplay ===== */
+const _humanDecision=humanDecision,_pickCity=pickCity,_showModal=showModal,_waitGauge=waitGauge,_endHuman=endHuman,_gameOver=gameOver;
+humanDecision=async function(dec){if(!AUTO||!dec||s.over)return _humanDecision(dec);
+ const ev=[];_aiDecide(s,s.players[0],dec,ev);describe(ev);render();await sleep(350);};
+pickCity=function(title,cities,cb,allowSkip=true){if(AUTO&&busy){const target=cities.slice().sort((a,b)=>(b.price||0)-(a.price||0))[0];
+  setTimeout(()=>cb(target?CITY_POS[target.ci]:-1),300);return;}return _pickCity(title,cities,cb,allowSkip);};
+showModal=function(html,buttons){_showModal(html,buttons);
+ if(AUTO&&busy){const pref=[t().escapeCard,t().escapeFee,t().waitRoll];
+  const idx=buttons.findIndex(b=>pref.includes(b.label)&&!b.disabled);
+  if(idx>=0)setTimeout(()=>{const btns=$('modalBox').querySelectorAll('.btns button');if(btns[idx])btns[idx].click();},400);}};
+waitGauge=function(){if(AUTO)return sleep(450).then(()=>_aiPower(s,s.players[0]));return _waitGauge();};
+async function maybeAuto(){if(AUTO&&!busy&&!s.over&&s.turn===0&&s.players[0].alive){await sleep(500);
+ if(AUTO&&!busy&&s.turn===0)humanTurn(_aiPower(s,s.players[0]));}}
+endHuman=async function(){await _endHuman();maybeAuto();};
+/* ===== ranking (local + backend-ready global, world/by-country) ===== */
+function myScore(){const p=s.players[0];return Math.max(0,p.cash+assetValue(s,0)+(s.winner===0?5000:0)-s.round*10+({easy:0,normal:500,hard:1500}[DIFF]));}
+function localScores(){try{return JSON.parse(localStorage.getItem('cv_scores')||'[]');}catch(e){return[];}}
+async function submitScore(){if(scoreSubmitted)return;scoreSubmitted=true;
+ const name=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&(tg.initDataUnsafe.user.first_name||tg.initDataUnsafe.user.username))||t().you;
+ const entry={name,country:myCountry,score:myScore(),win:s.winner===0,diff:DIFF,date:Date.now()};
+ const arr=localScores();arr.push(entry);arr.sort((a,b)=>b.score-a.score);
+ localStorage.setItem('cv_scores',JSON.stringify(arr.slice(0,100)));
+ if(window.CV_API_BASE){try{await fetch(window.CV_API_BASE+'/api/score',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...entry,initData:tg?tg.initData:''})});}catch(e){}}}
+async function fetchGlobal(country){if(!window.CV_API_BASE)return null;
+ try{const r=await fetch(window.CV_API_BASE+'/api/leaderboard'+(country?'?country='+country:''));const d=await r.json();return d.scores||null;}catch(e){return null;}}
+async function openRanking(tab='world'){
+ let rows=await fetchGlobal(tab==='country'?myCountry:null);
+ if(!rows){rows=localScores().filter(e=>tab==='world'||e.country===myCountry);}
+ rows=rows.slice().sort((a,b)=>b.score-a.score).slice(0,20);
+ $('modalBox').innerHTML=`<h2>🏆 ${x().rank}</h2><div class="rankTabs">
+  <button data-tab="world" class="${tab==='world'?'sel':''}">🌍 ${x().world}</button>
+  <button data-tab="country" class="${tab==='country'?'sel':''}">${flagOf(myCountry)} ${x().country}</button></div>`+
+  (rows.length?rows.map((e,i)=>`<div class="rankRow"><span>${i+1}. ${flagOf(e.country)} ${e.name}${e.win?' 🏆':''}</span><span>${e.score}</span></div>`).join('')
+   :`<p>${x().score}: —</p>`)+
+  `<div class="btns"><button class="ghost" id="rankClose">${x().close}</button></div>`;
+ $('modal').style.display='flex';
+ $('rankClose').onclick=()=>$('modal').style.display='none';
+ $('modalBox').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>openRanking(b.dataset.tab));}
+gameOver=function(){submitScore();if(s.winner===0)confetti(120);_gameOver();};
+/* ===== tutorial ===== */
+function openTutorial(step=0){const steps=x().tut;
+ $('modalBox').innerHTML=`<h2>📖 ${x().how} (${step+1}/${steps.length})</h2><p style="font-size:16px;line-height:1.6">${steps[step]}</p>
+ <div class="btns">${step>0?`<button class="ghost" id="tutPrev">${x().prev}</button>`:''}
+ ${step<steps.length-1?`<button id="tutNext">${x().next}</button>`:`<button id="tutDone">${x().close}</button>`}</div>`;
+ $('modal').style.display='flex';
+ const pv=$('tutPrev'),nx=$('tutNext'),dn=$('tutDone');
+ if(pv)pv.onclick=()=>openTutorial(step-1);if(nx)nx.onclick=()=>openTutorial(step+1);
+ if(dn)dn.onclick=()=>{localStorage.setItem('cv_seen','1');$('modal').style.display='none';};}
+/* ===== language selector ===== */
+$('langBtn').onclick=()=>{showModal('<h2>🌐 Language</h2>',LANGS.map(l=>({label:l[2]+' '+l[1],fn:()=>{lang=l[0];render();}})));};
+$('helpBtn').onclick=()=>openTutorial(0);
+/* ===== header/center buttons ===== */
+(function(){const rankBtn=document.createElement('button');rankBtn.className='ghost';rankBtn.textContent='🏆';
+ rankBtn.onclick=()=>openRanking('world');
+ $('helpBtn').parentNode.insertBefore(rankBtn,$('helpBtn'));
+ const autoBtn=document.createElement('button');autoBtn.id='autoBtn';autoBtn.className='ghost';
+ autoBtn.onclick=()=>{AUTO=!AUTO;render();log('🤖 '+(AUTO?x().autoOn:x().autoOff));if(AUTO)maybeAuto();};
+ $('rollBtn').after(autoBtn);})();
+/* ===== start screen: country + difficulty ===== */
+function openStart(){
+ const ov=document.createElement('div');ov.id='startOverlay';
+ ov.innerHTML=`<div class="startCard"><div style="font-size:52px">🌍🎲</div><h1>Capital Voyage</h1>
+ <div style="opacity:.9">${t().sub}</div>
+ <div style="margin-top:14px;font-weight:800">${x().pickCountry}</div>
+ <input class="search" id="countrySearch" placeholder="🔎 ${x().search}">
+ <div class="flagGrid" id="flagGrid"></div>
+ <div style="margin-top:12px;font-weight:800">${x().diff}</div>
+ <div class="seg" id="diffSeg">${['easy','normal','hard'].map(d=>`<button data-d="${d}" class="${DIFF===d?'sel':''}">${{easy:'😊',normal:'😐',hard:'🔥'}[d]} ${x()[d]}</button>`).join('')}</div>
+ <div class="seg"><button class="ghost" id="startHow">📖 ${x().how}</button><button class="ghost" id="startLang">🌐 ${lang.toUpperCase()}</button></div>
+ <button id="startBtn" style="width:100%;font-size:20px;padding:16px">▶ ${x().start}</button></div>`;
+ document.body.appendChild(ov);
+ const grid=ov.querySelector('#flagGrid');
+ const drawFlags=q=>{grid.innerHTML=COUNTRIES.filter(c=>!q||c[2].toLowerCase().includes(q.toLowerCase())||c[0].includes(q.toUpperCase()))
+  .map(c=>`<button class="flagBtn ${myCountry===c[0]?'sel':''}" data-c="${c[0]}">${c[1]}<small>${c[2]}</small></button>`).join('');
+  grid.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{myCountry=b.dataset.c;localStorage.setItem('cv_country',myCountry);
+   const sug=(COUNTRIES.find(k=>k[0]===myCountry)||[])[3];if(sug&&T[sug])lang=sug;
+   ov.remove();openStart();render();});};
+ drawFlags('');
+ ov.querySelector('#countrySearch').oninput=e=>drawFlags(e.target.value);
+ ov.querySelectorAll('#diffSeg [data-d]').forEach(b=>b.onclick=()=>{DIFF=b.dataset.d;localStorage.setItem('cv_diff',DIFF);
+  ov.querySelectorAll('#diffSeg button').forEach(y=>y.classList.toggle('sel',y===b));});
+ ov.querySelector('#startHow').onclick=()=>openTutorial(0);
+ ov.querySelector('#startLang').onclick=()=>{const i=LANGS.findIndex(l=>l[0]===lang);lang=LANGS[(i+1)%LANGS.length][0];ov.remove();openStart();render();};
+ ov.querySelector('#startBtn').onclick=()=>{ov.remove();scoreSubmitted=false;applyDifficulty();render();
+  if(!localStorage.getItem('cv_seen'))openTutorial(0);};
+}
+render();showDice({d1:3,d2:5,double:false});const _q=new URLSearchParams(location.search);if(_q.get('lang')&&T[_q.get('lang')]){lang=_q.get('lang');render();}if(!_q.get('shot'))openStart();
+</script>
+<script>
 /* ===== Telegram Stars shop (opening soon until backend deployed) ===== */
-const STARS_API_BASE=''; // set to Cloudflare Worker URL after deploy
+const STARS_API_BASE=window.CV_API_BASE||'';
 const SHOP_ITEMS=[
  {id:'angel3',icon:'👼',ko:'천사 카드 3장',en:'Angel Cards x3',stars:25},
  {id:'escape3',icon:'🗝️',ko:'무인도 탈출 카드 3장',en:'Escape Cards x3',stars:25},
@@ -565,4 +798,21 @@ function applyEntitlements(items){
   });
 }
 document.getElementById('shopBtn').onclick=openShop;
-</script></body></html>
+</script><script>
+/* shop i18n */
+const SHOP_NAMES={angel3:{hi:'एंजेल कार्ड x3',ru:'Карты ангела x3',id:'Kartu Malaikat x3',pt:'Cartas Anjo x3'},
+escape3:{hi:'एस्केप कार्ड x3',ru:'Карты побега x3',id:'Kartu Kabur x3',pt:'Cartas de Fuga x3'},
+salary_pass:{hi:'वेतन बूस्टर पास (7 दिन)',ru:'Пропуск зарплаты (7 дн.)',id:'Pass Booster Gaji (7 hari)',pt:'Passe Salário (7 dias)'},
+dice_gold:{hi:'सुनहरे पासे',ru:'Золотые кубики',id:'Dadu Emas',pt:'Dados Dourados'},
+pawn_dragon:{hi:'ड्रैगन मोहरा',ru:'Фишка дракона',id:'Bidak Naga',pt:'Peão Dragão'},
+starter:{hi:'स्टार्टर पैक',ru:'Стартовый набор',id:'Paket Pemula',pt:'Pacote Inicial'}};
+const SHOP_T={ko:['스타 상점','곧 열립니다 (결제 서버 준비 중)'],en:['Stars Shop','Opening soon (payment server in preparation)'],
+hi:['स्टार शॉप','जल्द आ रहा है'],ru:['Магазин Stars','Скоро открытие'],id:['Toko Stars','Segera hadir'],pt:['Loja Stars','Em breve']};
+openShop=function(){const soon=!STARS_API_BASE;const st=SHOP_T[lang]||SHOP_T.en;
+ $('modalBox').innerHTML='<h2>⭐ '+st[0]+'</h2>'+(soon?'<p>'+st[1]+'</p>':'')+
+ SHOP_ITEMS.map(it=>`<button class="cityBtn" data-item="${it.id}">${it.icon} ${(SHOP_NAMES[it.id]&&SHOP_NAMES[it.id][lang])||(lang==='ko'?it.ko:it.en)} — ⭐${it.stars}</button>`).join('')+
+ '<div class="btns"><button class="ghost" id="shopClose">OK</button></div>';
+ $('modal').style.display='flex';$('shopClose').onclick=()=>$('modal').style.display='none';
+ $('modalBox').querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>buyItem(b.dataset.item));};
+</script>
+</body></html>

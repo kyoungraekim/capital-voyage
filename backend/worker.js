@@ -39,6 +39,22 @@ export default{async fetch(req,env){
     const user=await validateInitData(initData||"",env.BOT_TOKEN);if(!user)return json({error:"invalid initData"},401);
     const raw=await env.DB.get("ent:"+user.id);return json({items:raw?JSON.parse(raw):[]});
   }
+  if(u.pathname==="/api/score"&&req.method==="POST"){
+    const{initData,name,country,score,win,diff}=await req.json().catch(()=>({}));
+    let user=null; if(initData) user=await validateInitData(initData,env.BOT_TOKEN);
+    if(initData&&!user)return json({error:"invalid initData"},401);
+    const entry={name:String(name||user?.first_name||"Player").slice(0,40),country:String(country||"XX").slice(0,2).toUpperCase(),
+      score:Math.max(0,Math.min(100000,Number(score)||0)),win:!!win,diff:String(diff||"normal"),userId:user?.id||null,at:Date.now()};
+    const raw=await env.DB.get("leaderboard");const arr=raw?JSON.parse(raw):[];
+    arr.push(entry);arr.sort((a,b)=>b.score-a.score);
+    await env.DB.put("leaderboard",JSON.stringify(arr.slice(0,500)));
+    return json({ok:true,rank:arr.findIndex(e=>e===entry)+1});
+  }
+  if(u.pathname==="/api/leaderboard"&&req.method==="GET"){
+    const raw=await env.DB.get("leaderboard");let arr=raw?JSON.parse(raw):[];
+    const c=u.searchParams.get("country"); if(c)arr=arr.filter(e=>e.country===c.toUpperCase());
+    return json({scores:arr.slice(0,50).map(({name,country,score,win,diff,at})=>({name,country,score,win,diff,at}))});
+  }
   if(u.pathname==="/webhook"&&req.method==="POST"){
     if(req.headers.get("x-telegram-bot-api-secret-token")!==env.WEBHOOK_SECRET)return json({error:"bad secret"},401);
     const up=await req.json().catch(()=>({}));
