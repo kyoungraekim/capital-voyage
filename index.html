@@ -41,7 +41,7 @@ button:disabled{opacity:.45}button.ghost{background:rgba(255,255,255,.15);color:
 @media(max-width:520px){.tile .in{font-size:7.5px}.tile .nm{font-size:8px}#dice{font-size:34px}#players{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <header><div><h1>🌍 Capital Voyage</h1><div class="sub" id="subtitle"></div></div>
-<div><button class="ghost" id="langBtn">EN</button> <button class="ghost" id="helpBtn">?</button></div></header>
+<div><button class="ghost" id="langBtn">EN</button> <button class="ghost" id="shopBtn">⭐</button> <button class="ghost" id="helpBtn">?</button></div></header>
 <div id="wrap">
 <div id="board"><div id="center">
 <div id="turnInfo"></div><div id="dice">🎲</div>
@@ -521,4 +521,48 @@ $('langBtn').onclick=()=>{lang=lang==='ko'?'en':'ko';render();};
 $('helpBtn').onclick=()=>showModal(t().help,[{label:'OK',fn:()=>{}}]);
 render();
 log((lang==='ko'?'🎉 축제 수도 3곳: ':'🎉 Festival capitals: ')+s.board.filter(x=>x.type==='city'&&x.festival).map(cname).join(', '));
+</script>
+<script>
+/* ===== Telegram Stars shop (opening soon until backend deployed) ===== */
+const STARS_API_BASE=''; // set to Cloudflare Worker URL after deploy
+const SHOP_ITEMS=[
+ {id:'angel3',icon:'👼',ko:'천사 카드 3장',en:'Angel Cards x3',stars:25},
+ {id:'escape3',icon:'🗝️',ko:'무인도 탈출 카드 3장',en:'Escape Cards x3',stars:25},
+ {id:'salary_pass',icon:'💸',ko:'월급 부스터 패스 (7일)',en:'Salary Booster Pass (7d)',stars:50},
+ {id:'dice_gold',icon:'🎲',ko:'황금 주사위 스킨',en:'Golden Dice Skin',stars:75},
+ {id:'pawn_dragon',icon:'🐲',ko:'드래곤 말',en:'Dragon Pawn',stars:100},
+ {id:'starter',icon:'🎁',ko:'스타터 팩 (천사+탈출+부스터)',en:'Starter Pack',stars:99}];
+function openShop(){
+  const soon=!STARS_API_BASE;
+  $('modalBox').innerHTML='<h2>⭐ '+(lang==='ko'?'스타 상점':'Stars Shop')+'</h2>'+
+   (soon?'<p>'+(lang==='ko'?'곧 열립니다 (결제 서버 준비 중)':'Opening soon (payment server in preparation)')+'</p>':'')+
+   SHOP_ITEMS.map(it=>`<button class="cityBtn" data-item="${it.id}">${it.icon} ${lang==='ko'?it.ko:it.en} — ⭐${it.stars}</button>`).join('')+
+   '<div class="btns"><button class="ghost" id="shopClose">OK</button></div>';
+  $('modal').style.display='flex';
+  $('shopClose').onclick=()=>$('modal').style.display='none';
+  $('modalBox').querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>buyItem(b.dataset.item));
+}
+async function buyItem(id){
+  if(!STARS_API_BASE){alert(lang==='ko'?'곧 열립니다!':'Opening soon!');return;}
+  try{
+    const r=await fetch(STARS_API_BASE+'/api/invoice',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({productId:id,initData:tg?tg.initData:''})});
+    const d=await r.json();if(!d.invoiceUrl)throw new Error('no invoice');
+    tg.openInvoice(d.invoiceUrl,async status=>{
+      if(status==='paid'){
+        const er=await fetch(STARS_API_BASE+'/api/entitlements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
+        const ent=await er.json();applyEntitlements(ent.items||[]);
+        log('⭐ '+(lang==='ko'?'구매 완료!':'Purchase complete!'));render();
+      }});
+  }catch(e){alert(lang==='ko'?'결제 준비 중입니다':'Payment not ready yet');}
+}
+function applyEntitlements(items){
+  const p=s.players[0];
+  items.forEach(id=>{
+    if(id==='angel3')p.angel+=3; else if(id==='escape3')p.escape+=3;
+    else if(id==='salary_pass')p.salaryBoost=true;
+    else if(id==='starter'){p.angel+=1;p.escape+=1;p.salaryBoost=true;}
+  });
+}
+document.getElementById('shopBtn').onclick=openShop;
 </script></body></html>

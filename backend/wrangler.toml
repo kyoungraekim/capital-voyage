@@ -1,0 +1,4 @@
+name = "capital-voyage-stars"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# [[kv_namespaces]] binding = "DB"  # fill id after `wrangler kv namespace create DB`
