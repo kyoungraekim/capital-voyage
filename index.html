@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Capital Voyage — 수도 대항해</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:linear-gradient(160deg,#0b1e3a,#123a6d 55%,#0e5a6d);color:#fff;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
+header h1{font-size:19px;margin:0}header .sub{font-size:11px;opacity:.8}
+button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:#ffb703;color:#222;font-size:15px}
+button:disabled{opacity:.45}button.ghost{background:rgba(255,255,255,.15);color:#fff}
+#wrap{max-width:760px;margin:0 auto;padding:0 8px 16px}
+#board{position:relative;width:100%;aspect-ratio:1;background:rgba(255,255,255,.06);border-radius:14px}
+.tile{position:absolute;width:11.11%;height:11.11%;padding:2px}
+.tile .in{height:100%;border-radius:8px;background:#f4f7fb;color:#16324f;font-size:9px;line-height:1.15;padding:3px;overflow:hidden;position:relative;border:2px solid transparent}
+.tile.cur .in{border-color:#ffb703;box-shadow:0 0 0 2px #ffb703}
+.tile .bar{height:6px;border-radius:3px;margin:-3px -3px 2px}
+.tile .nm{font-weight:800;font-size:9.5px;word-break:keep-all}
+.tile .pr{opacity:.75}.tile .own{position:absolute;right:2px;top:8px;font-size:11px}
+.tile .bld{font-size:9px;letter-spacing:-1px}.tile .fest{position:absolute;left:2px;bottom:1px;font-size:10px}
+.tile .expo{position:absolute;right:2px;bottom:1px;background:#e63946;color:#fff;border-radius:6px;padding:0 3px;font-weight:800}
+.pawns{position:absolute;left:2px;bottom:12px;font-size:11px}
+#center{position:absolute;left:12.5%;top:12.5%;width:75%;height:75%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px}
+#dice{font-size:44px;letter-spacing:6px;line-height:1}
+#gaugeWrap{width:82%;height:20px;background:rgba(255,255,255,.18);border-radius:10px;position:relative;overflow:hidden}
+#gauge{height:100%;width:0;background:linear-gradient(90deg,#2ec4b6,#ffb703,#e63946)}
+#gaugeZones{position:absolute;inset:0;display:flex;font-size:10px;font-weight:800;color:#10243e}
+#gaugeZones div{display:flex;align-items:center;justify-content:center;border-right:2px solid rgba(0,0,0,.25)}
+#turnInfo{font-weight:800;font-size:15px;text-shadow:0 1px 3px #000}
+#players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.pc{background:rgba(255,255,255,.12);border-radius:10px;padding:6px;font-size:12px;border:2px solid transparent}
+.pc.act{border-color:#ffb703}.pc.dead{opacity:.4;text-decoration:line-through}
+.pc b{font-size:13px}
+#log{background:rgba(0,0,0,.35);border-radius:10px;padding:8px;height:110px;overflow-y:auto;font-size:12.5px;line-height:1.5}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#modal .box{background:#fff;color:#16324f;border-radius:16px;padding:18px;max-width:420px;width:100%;max-height:85vh;overflow:auto}
+#modal h2{margin:0 0 8px;font-size:19px}#modal .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#modal .btns button{flex:1;min-width:110px}
+.cityBtn{display:block;width:100%;text-align:left;margin:5px 0;background:#eef4fb;color:#16324f}
+@media(max-width:520px){.tile .in{font-size:7.5px}.tile .nm{font-size:8px}#dice{font-size:34px}#players{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header><div><h1>🌍 Capital Voyage</h1><div class="sub" id="subtitle"></div></div>
+<div><button class="ghost" id="langBtn">EN</button> <button class="ghost" id="helpBtn">?</button></div></header>
+<div id="wrap">
+<div id="board"><div id="center">
+<div id="turnInfo"></div><div id="dice">🎲</div>
+<div id="gaugeWrap"><div id="gauge"></div><div id="gaugeZones"><div style="width:38%">2–5</div><div style="width:32%">6–8</div><div style="width:30%">9–12</div></div></div>
+<button id="rollBtn"></button><div id="hint" style="font-size:11px;opacity:.85"></div>
+</div></div>
+<div id="players"></div><div id="log"></div>
+</div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+
+<script id="core">
+'use strict';
+/* ===== Capital Voyage core logic (original IP; mechanics benchmarked, names/art original) ===== */
+const CITIES=[
+['다카','Dhaka','방글라데시','Bangladesh','🇧🇩',60],['이슬라마바드','Islamabad','파키스탄','Pakistan','🇵🇰',70],['카이로','Cairo','이집트','Egypt','🇪🇬',80],
+['테헤란','Tehran','이란','Iran','🇮🇷',90],['앙카라','Ankara','튀르키예','Türkiye','🇹🇷',100],['키이우','Kyiv','우크라이나','Ukraine','🇺🇦',110],
+['타슈켄트','Tashkent','우즈베키스탄','Uzbekistan','🇺🇿',120],['아스타나','Astana','카자흐스탄','Kazakhstan','🇰🇿',130],['바그다드','Baghdad','이라크','Iraq','🇮🇶',140],
+['리야드','Riyadh','사우디아라비아','Saudi Arabia','🇸🇦',150],['아부다비','Abu Dhabi','아랍에미리트','UAE','🇦🇪',160,'tour'],['쿠알라룸푸르','Kuala Lumpur','말레이시아','Malaysia','🇲🇾',170],
+['방콕','Bangkok','태국','Thailand','🇹🇭',180,'tour'],['하노이','Hanoi','베트남','Vietnam','🇻🇳',190],['마닐라','Manila','필리핀','Philippines','🇵🇭',200,'tour'],
+['자카르타','Jakarta','인도네시아','Indonesia','🇮🇩',210,'tour'],['멕시코시티','Mexico City','멕시코','Mexico','🇲🇽',220],['브라질리아','Brasília','브라질','Brazil','🇧🇷',240],
+['아부자','Abuja','나이지리아','Nigeria','🇳🇬',260],['아디스아바바','Addis Ababa','에티오피아','Ethiopia','🇪🇹',280],['뉴델리','New Delhi','인도','India','🇮🇳',300],
+['모스크바','Moscow','러시아','Russia','🇷🇺',330],['워싱턴','Washington','미국','USA','🇺🇸',360],['서울','Seoul','한국','Korea','🇰🇷',400]];
+const GROUP_COLORS=['#8ac926','#ffca3a','#ff924c','#e63946','#9b5de5','#00bbf9','#f15bb5','#4361ee'];
+const CITY_POS=[1,2,3,5,6,7, 9,10,11,13,14,15, 17,18,19,21,22,23, 25,26,27,29,30,31];
+function buildBoard(){
+  const b=new Array(32);
+  b[0]={type:'start'};b[8]={type:'island'};b[16]={type:'expo'};b[24]={type:'travel'};
+  b[4]={type:'chance'};b[12]={type:'tax'};b[20]={type:'chance'};b[28]={type:'chance'};
+  CITIES.forEach((c,i)=>{b[CITY_POS[i]]={type:'city',ci:i,ko:c[0],en:c[1],cko:c[2],cen:c[3],flag:c[4],price:c[5],
+    group:Math.floor(i/3),tour:!!c[6],owner:-1,level:0,festival:false};});
+  return b;
+}
+function mulberry(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const START_CASH=2000,SALARY=300,EXPO_COST=100,TRAVEL_COST=100,ISLAND_FEE=200,TAX=150;
+function createState(seed=Date.now()%2147483647){
+  const rng=mulberry(seed);
+  const board=buildBoard();
+  const cities=board.filter(t=>t.type==='city');
+  const fest=new Set();while(fest.size<3)fest.add(Math.floor(rng()*cities.length));
+  fest.forEach(i=>cities[i].festival=true);
+  return{board,rng,turn:0,round:1,over:false,winner:-1,winType:'',
+    expo:{pos:-1,mult:1},
+    players:[0,1,2,3].map(i=>({i,pos:0,cash:START_CASH,alive:true,island:0,doubles:0,
+      angel:0,escape:0,salaryBoost:false,travelNext:false}))};
+}
+function gaugeRoll(rng,power){ // power 0..100, zones 2-5 / 6-8 / 9-12
+  const zone=power<38?0:power<70?1:2;
+  const ranges=[[2,5],[6,8],[9,12]];
+  let sum;
+  if(rng()<0.78){const[lo,hi]=ranges[zone];sum=lo+Math.floor(rng()*(hi-lo+1));}
+  else sum=2+Math.floor(rng()*11);
+  if((sum===2||sum===12)&&rng()<0.75)sum+=sum===2?1:-1;
+  // split sum into two dice, doubles possible
+  const opts=[];for(let d=1;d<=6;d++){const e=sum-d;if(e>=1&&e<=6)opts.push([d,e]);}
+  const dbl=opts.filter(o=>o[0]===o[1]),non=opts.filter(o=>o[0]!==o[1]);
+  const pool=(dbl.length&&(!non.length||rng()<0.08))?dbl:non;
+  const[d1,d2]=pool[Math.floor(rng()*pool.length)];
+  return{d1,d2,sum,double:d1===d2};
+}
+const LEVEL_MULT=[1,2,4,7,12]; // land, villa, building, hotel, landmark
+const buildCost=t=>Math.round(t.price*0.5);
+function ownedCities(s,p){return s.board.filter(t=>t.type==='city'&&t.owner===p);}
+function groupOwned(s,p,g){return s.board.filter(t=>t.type==='city'&&t.group===g&&t.owner===p).length;}
+function colorMonopolies(s,p){let n=0;for(let g=0;g<8;g++)if(groupOwned(s,p,g)===3)n++;return n;}
+function tourOwned(s,p){return s.board.filter(t=>t.type==='city'&&t.tour&&t.owner===p).length;}
+function tollOf(s,pos){
+  const t=s.board[pos];if(t.type!=='city'||t.owner<0)return 0;
+  let toll=t.price*0.12*LEVEL_MULT[t.level];
+  if(groupOwned(s,t.owner,t.group)===3)toll*=2;            // color monopoly x2
+  if(t.festival)toll*=2;                                     // festival x2
+  if(s.expo.pos===pos)toll*=s.expo.mult;                     // expo x2..x5
+  if(t.tour)toll*=Math.max(1,tourOwned(s,t.owner));          // tourism count scaling
+  return Math.round(toll/5)*5;
+}
+function assetValue(s,p){return ownedCities(s,p).reduce((a,t)=>a+t.price+t.level*buildCost(t),0);}
+function sellValue(t){return Math.round((t.price+t.level*buildCost(t))*0.5);}
+function acquireCost(t){return Math.round((t.price+t.level*buildCost(t))*1.5);}
+function checkWin(s){
+  if(s.over)return true;
+  const alive=s.players.filter(p=>p.alive);
+  for(const p of alive){
+    if(colorMonopolies(s,p.i)>=3)return endGame(s,p.i,'triple');
+    for(let side=0;side<4;side++){
+      const line=CITY_POS.slice(side*6,side*6+6);
+      if(line.every(pos=>s.board[pos].owner===p.i))return endGame(s,p.i,'line');
+    }
+    if(tourOwned(s,p.i)===4)return endGame(s,p.i,'tourism');
+  }
+  if(alive.length===1)return endGame(s,alive[0].i,'bankruptcy');
+  return false;
+}
+function endGame(s,w,type){s.over=true;s.winner=w;s.winType=type;return true;}
+function bankrupt(s,p,creditor){
+  p.alive=false;
+  ownedCities(s,p.i).forEach(t=>{t.owner=-1;t.level=0;});
+  if(s.expo.pos>=0&&s.board[s.expo.pos].owner!==undefined&&ownedCities(s,p.i).length===0){/* expo stays on tile */}
+  if(creditor>=0&&p.cash>0)s.players[creditor].cash+=p.cash;
+  p.cash=0;checkWin(s);
+}
+/* pay amount; auto-sell cheapest cities if needed (AI & fallback). Returns paid bool */
+function pay(s,p,amount,creditor=-1,autoSell=true){
+  if(p.cash<amount&&autoSell){
+    const mine=ownedCities(s,p.i).sort((a,b)=>sellValue(a)-sellValue(b));
+    for(const t of mine){if(p.cash>=amount)break;p.cash+=sellValue(t);t.owner=-1;t.level=0;}
+  }
+  if(p.cash<amount){bankrupt(s,p,creditor);return false;}
+  p.cash-=amount;if(creditor>=0)s.players[creditor].cash+=amount;return true;
+}
+function moveBy(s,p,steps,ev){
+  const from=p.pos;p.pos=(p.pos+steps)%32;
+  if(from+steps>=32){const sal=SALARY*(p.salaryBoost?2:1);p.salaryBoost=false;p.cash+=sal;ev.push({k:'salary',p:p.i,amt:sal});}
+}
+const CHANCE=['angel','escape','salary','donation','bonus','tax','island','travel','expoMove','swap','downgrade','upgrade','angel','bonus','donation','tax'];
+function drawChance(s,p,ev){
+  const card=CHANCE[Math.floor(s.rng()*CHANCE.length)];
+  ev.push({k:'chance',p:p.i,card});
+  const others=s.players.filter(q=>q.alive&&q.i!==p.i);
+  if(card==='angel')p.angel++;
+  else if(card==='escape')p.escape++;
+  else if(card==='salary')p.salaryBoost=true;
+  else if(card==='bonus')p.cash+=200;
+  else if(card==='tax')pay(s,p,150);
+  else if(card==='donation')others.forEach(q=>pay(s,q,50,p.i));
+  else if(card==='island'){p.pos=8;p.island=3;p.doubles=0;}
+  else if(card==='travel'){p.pos=24;p.travelNext=true;}
+  else if(card==='expoMove'&&s.expo.pos>=0){p.pos=s.expo.pos;return landing(s,p,ev);}
+  else if(card==='swap'){
+    const mine=ownedCities(s,p.i).filter(t=>!t.tour&&t.level<4);
+    const theirs=s.board.filter(t=>t.type==='city'&&t.owner>=0&&t.owner!==p.i&&!t.tour&&t.level<4);
+    if(mine.length&&theirs.length){
+      const a=mine.sort((x,y)=>x.price-y.price)[0],b=theirs.sort((x,y)=>y.price-x.price)[0];
+      const tmp=a.owner;a.owner=b.owner;b.owner=tmp;ev.push({k:'swap',p:p.i,a:a.ci,b:b.ci});checkWin(s);
+    } else p.cash+=100;
+  }
+  else if(card==='downgrade'){
+    const theirs=s.board.filter(t=>t.type==='city'&&t.owner>=0&&t.owner!==p.i&&t.level>0);
+    if(theirs.length){const t=theirs.sort((x,y)=>tollOf(s,CITY_POS[y.ci])-tollOf(s,CITY_POS[x.ci]))[0];t.level--;ev.push({k:'downgrade',p:p.i,ci:t.ci});}
+  }
+  else if(card==='upgrade'){
+    const mine=ownedCities(s,p.i).filter(t=>t.level<4);
+    if(mine.length){const t=mine.sort((x,y)=>y.price-x.price)[0];t.level++;ev.push({k:'freeUpgrade',p:p.i,ci:t.ci});}
+    else p.cash+=100;
+  }
+  return null;
+}
+/* resolve landing; returns decision object for human/AI or null */
+function landing(s,p,ev){
+  const t=s.board[p.pos];
+  if(t.type==='city'){
+    if(t.owner===-1)return{type:'buy',pos:p.pos};
+    if(t.owner===p.i)return t.level<4?{type:'upgrade',pos:p.pos}:null;
+    const toll=tollOf(s,p.pos);
+    if(p.angel>0){p.angel--;ev.push({k:'angelUse',p:p.i,amt:toll});}
+    else{ev.push({k:'toll',p:p.i,to:t.owner,amt:toll,ci:t.ci});if(!pay(s,p,toll,t.owner))return null;}
+    if(p.alive&&!t.tour&&t.level<4)return{type:'acquire',pos:p.pos,cost:acquireCost(t)};
+    return null;
+  }
+  if(t.type==='chance')return drawChance(s,p,ev);
+  if(t.type==='tax'){ev.push({k:'taxTile',p:p.i,amt:TAX});pay(s,p,TAX);return null;}
+  if(t.type==='island'){p.island=3;ev.push({k:'island',p:p.i});return null;}
+  if(t.type==='expo')return ownedCities(s,p.i).length?{type:'expo'}:null;
+  if(t.type==='travel'){p.travelNext=true;ev.push({k:'travelReady',p:p.i});return null;}
+  if(t.type==='start'){const mine=ownedCities(s,p.i).filter(c=>c.level<4);
+    return mine.length?{type:'startBuild'}:null;}
+  return null;
+}
+function applyBuy(s,p,pos,level){
+  const t=s.board[pos];const cost=t.price+level*buildCost(t);
+  if(p.cash<cost||t.owner!==-1)return false;
+  p.cash-=cost;t.owner=p.i;t.level=level;checkWin(s);return true;
+}
+function applyUpgrade(s,p,pos){
+  const t=s.board[pos];if(t.owner!==p.i||t.level>=4||p.cash<buildCost(t))return false;
+  p.cash-=buildCost(t);t.level++;return true;
+}
+function applyAcquire(s,p,pos){
+  const t=s.board[pos];const cost=acquireCost(t);
+  if(t.tour||t.level>=4||t.owner===p.i||t.owner<0||p.cash<cost)return false;
+  p.cash-=cost;t.owner=p.i;checkWin(s);return true;
+}
+function applyExpo(s,p,pos){
+  const t=s.board[pos];if(t.owner!==p.i||p.cash<EXPO_COST)return false;
+  p.cash-=EXPO_COST;
+  if(s.expo.pos===pos)s.expo.mult=Math.min(5,s.expo.mult+1);
+  else{s.expo.pos=pos;s.expo.mult=2;}
+  return true;
+}
+function applyTravel(s,p,pos,ev){
+  if(p.cash<TRAVEL_COST)return false;
+  p.cash-=TRAVEL_COST;p.travelNext=false;
+  if(pos<p.pos){p.cash+=SALARY;ev.push({k:'salary',p:p.i,amt:SALARY});}
+  p.pos=pos;return landing(s,p,ev);
+}
+/* AI policy */
+function aiPower(s,p){
+  // aim gauge zone toward nearest attractive tile
+  let best=null,bestScore=-1;
+  for(let d=2;d<=12;d++){const pos=(p.pos+d)%32,t=s.board[pos];let sc=0;
+    if(t.type==='city'){if(t.owner===-1)sc=t.price/10+(t.festival?15:0)+(groupOwned(s,p.i,t.group)===2?40:0);
+      else if(t.owner===p.i)sc=12;else sc=-tollOf(s,pos)/8;}
+    else if(t.type==='chance')sc=8;else if(t.type==='expo')sc=ownedCities(s,p.i).length?18:0;
+    else if(t.type==='travel')sc=14;else if(t.type==='island')sc=-30;else if(t.type==='tax')sc=-12;
+    if(sc>bestScore){bestScore=sc;best=d;}}
+  const zone=best<=5?20:best<=8?54:85;
+  return Math.max(0,Math.min(100,zone+(s.rng()*16-8)));
+}
+function aiDecide(s,p,dec,ev){
+  if(!dec||s.over)return null;
+  const t=s.board[dec.pos];
+  if(dec.type==='buy'){
+    const reserve=250;let level=0;
+    while(level<4&&p.cash-(t.price+(level+1)*buildCost(t))>=reserve)level++;
+    if(p.cash>=t.price&&(p.cash-t.price>=80||groupOwned(s,p.i,t.group)===2||t.festival)){
+      if(applyBuy(s,p,dec.pos,level))ev.push({k:'buy',p:p.i,ci:t.ci,level});}
+  }else if(dec.type==='upgrade'){
+    if(p.cash-buildCost(t)>=200&&applyUpgrade(s,p,dec.pos))ev.push({k:'upgrade',p:p.i,ci:t.ci,level:t.level});
+  }else if(dec.type==='acquire'){
+    const breaksGroup=groupOwned(s,t.owner,t.group)===3,completes=groupOwned(s,p.i,t.group)===2;
+    if(p.cash-dec.cost>=150&&(completes||breaksGroup||s.rng()<0.35)&&applyAcquire(s,p,dec.pos))
+      ev.push({k:'acquire',p:p.i,ci:t.ci});
+  }else if(dec.type==='expo'){
+    const mine=ownedCities(s,p.i).sort((a,b)=>tollOf(s,CITY_POS[b.ci])-tollOf(s,CITY_POS[a.ci]));
+    if(mine.length&&p.cash>=EXPO_COST+100&&applyExpo(s,p,CITY_POS[mine[0].ci]))
+      ev.push({k:'expo',p:p.i,ci:mine[0].ci,mult:s.expo.mult});
+  }else if(dec.type==='startBuild'){
+    const mine=ownedCities(s,p.i).filter(c=>c.level<4).sort((a,b)=>b.price-a.price);
+    if(mine.length&&p.cash-buildCost(mine[0])>=200&&applyUpgrade(s,p,CITY_POS[mine[0].ci]))
+      ev.push({k:'upgrade',p:p.i,ci:mine[0].ci,level:mine[0].level});
+  }
+  return null;
+}
+function aiTravelTarget(s,p){
+  let best=1,bs=-1e9;
+  s.board.forEach((t,pos)=>{if(t.type!=='city')return;let sc=0;
+    if(t.owner===-1)sc=t.price/8+(groupOwned(s,p.i,t.group)===2?60:0)+(t.festival?20:0);
+    else if(t.owner===p.i&&t.level<4)sc=15;else sc=-tollOf(s,pos)/6;
+    if(sc>bs){bs=sc;best=pos;}});
+  return best;
+}
+/* one full AI turn (also used by simulation); human turns use same primitives in UI */
+function aiTurn(s){
+  const ev=[];if(s.over)return ev;
+  const p=s.players[s.turn];
+  if(!p.alive){nextTurn(s);return ev;}
+  let again=true,guard=0;
+  while(again&&p.alive&&!s.over&&guard++<6){
+    again=false;
+    if(p.travelNext&&p.cash>=TRAVEL_COST){
+      const target=aiTravelTarget(s,p);
+      const dec=applyTravel(s,p,target,ev);ev.push({k:'travel',p:p.i,pos:target});
+      aiDecide(s,p,dec,ev);break;
+    }
+    p.travelNext=false;
+    if(p.island>0){
+      if(p.escape>0){p.escape--;p.island=0;ev.push({k:'escapeCard',p:p.i});}
+      else if(p.cash>=ISLAND_FEE+400){pay(s,p,ISLAND_FEE);p.island=0;ev.push({k:'escapeFee',p:p.i});}
+      else{
+        const r=gaugeRoll(s.rng,50);ev.push({k:'islandRoll',p:p.i,...r});
+        if(r.double){p.island=0;moveBy(s,p,r.sum,ev);aiDecide(s,p,landing(s,p,ev),ev);}
+        else p.island--;
+        break;
+      }
+    }
+    const r=gaugeRoll(s.rng,aiPower(s,p));
+    ev.push({k:'roll',p:p.i,...r});
+    if(r.double){p.doubles++;if(p.doubles>=3){p.pos=8;p.island=3;p.doubles=0;ev.push({k:'tripleDouble',p:p.i});break;}again=true;}
+    else p.doubles=0;
+    moveBy(s,p,r.sum,ev);
+    aiDecide(s,p,landing(s,p,ev),ev);
+    checkWin(s);
+  }
+  p.doubles=0;nextTurn(s);return ev;
+}
+function nextTurn(s){
+  if(s.over)return;
+  if(s.round>80){const alive=s.players.filter(p=>p.alive);
+    const w=alive.sort((a,b)=>(b.cash+assetValue(s,b.i))-(a.cash+assetValue(s,a.i)))[0];
+    endGame(s,w.i,'bankruptcy');return;}
+  do{s.turn=(s.turn+1)%4;if(s.turn===0)s.round++;}while(!s.players[s.turn].alive);
+}
+if(typeof module!=='undefined')module.exports={CITIES,CITY_POS,createState,gaugeRoll,tollOf,landing,applyBuy,applyUpgrade,applyAcquire,applyExpo,applyTravel,aiTurn,aiDecide,checkWin,colorMonopolies,tourOwned,ownedCities,assetValue,acquireCost,buildCost,pay,nextTurn};
+</script>
+
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();}
+let lang=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code==='ko')?'ko':'ko';
+const T={
+ko:{sub:'텔레그램 인구 대국 수도 보드게임',roll:'🎲 주사위 (꾹 눌렀다 떼기)',hint:'게이지를 원하는 구간에서 떼면 그 눈이 나올 확률이 높아요',you:'나',bot:'봇',turn:'님 차례',cash:'💰',salary:'월급 +',toll:'통행료',buy:'구매',skip:'건너뛰기',upgrade:'건물 올리기',acquire:'인수하기',expo:'엑스포 개최',travel:'세계여행',chance:'찬스',island:'무인도에 갇혔어요!',tax:'세금',win:'승리!',again:'다시 하기',level:['빈 땅','빌라','빌딩','호텔','랜드마크'],fest:'🎉축제 ×2',price:'가격',tollNow:'통행료',owner:'주인',none:'없음',chooseCity:'도시를 선택하세요',islandQ:'무인도 탈출',escapeFee:'보석금 200 내고 탈출',escapeCard:'탈출 카드 사용',waitRoll:'주사위 더블 노리기',help:'<b>규칙</b><br>• 주사위 게이지를 원하는 구간(2–5/6–8/9–12)에서 떼면 그 눈이 잘 나와요. 더블이면 한 번 더, 3연속 더블이면 무인도!<br>• 빈 수도는 구매+건물(빌라→빌딩→호텔→랜드마크)까지 한 번에 지을 수 있어요.<br>• 남의 수도에서는 통행료를 내고, 랜드마크·관광 수도가 아니면 인수할 수 있어요.<br>• 같은 색 3곳 독점 시 통행료 ×2. 독점 3개(트리플)·한 줄 전부(라인)·관광 수도 4곳 전부 중 하나면 즉시 승리!<br>• 축제 수도 3곳은 통행료 ×2, 엑스포 칸에서는 내 수도에 개최해 통행료 ×2~×5.<br>• 세계여행 칸 다음 턴에 원하는 수도로 이동(100). 출발을 지나면 월급 300.<br>• 돈이 모자라면 도시를 자동 매각하고, 그래도 안 되면 파산해요.',chanceNames:{angel:'👼 천사 카드 (통행료 1회 면제)',escape:'🗝️ 무인도 탈출 카드',salary:'💸 다음 월급 2배',donation:'🎁 모두에게서 50씩 후원',bonus:'💵 보너스 200',tax:'🧾 세금 150',island:'🏝️ 무인도로 이동',travel:'✈️ 세계여행 초대장',expoMove:'🎪 엑스포 개최지로 강제 이동',swap:'🔀 도시 체인지!',downgrade:'📉 상대 건물 1단계 하락',upgrade:'🏗️ 내 건물 무료 업그레이드'},winTypes:{triple:'트리플 독점',line:'라인 독점',tourism:'관광 수도 독점',bankruptcy:'최후의 생존'}},
+en:{sub:'Board game of capitals of big-Telegram countries',roll:'🎲 Hold & release dice',hint:'Release the gauge in a zone to favor that roll',you:'You',bot:'Bot',turn:"'s turn",cash:'💰',salary:'Salary +',toll:'Toll',buy:'Buy',skip:'Skip',upgrade:'Build up',acquire:'Acquire',expo:'Host Expo',travel:'World Travel',chance:'Chance',island:'Stranded on the island!',tax:'Tax',win:'wins!',again:'Play again',level:['Land','Villa','Building','Hotel','Landmark'],fest:'🎉Festival ×2',price:'Price',tollNow:'Toll',owner:'Owner',none:'None',chooseCity:'Pick a city',islandQ:'Escape the island',escapeFee:'Pay 200 bail',escapeCard:'Use escape card',waitRoll:'Roll for doubles',help:'<b>Rules</b><br>• Release the dice gauge in a zone (2–5/6–8/9–12) to favor that roll. Doubles roll again; triple doubles = island!<br>• Buy empty capitals and build (Villa→Building→Hotel→Landmark) at once.<br>• Pay toll on rivals\' capitals, then optionally acquire them (not landmarks/tourism capitals).<br>• Owning all 3 of a color doubles tolls. Win instantly with 3 color monopolies, a full side line, or all 4 tourism capitals!<br>• 3 festival capitals pay ×2 toll; Expo tile hosts ×2–×5 on your capital.<br>• World Travel: next turn fly anywhere for 100. Passing Start pays 300 salary.<br>• Short on cash? Cities auto-sell; still short = bankruptcy.',chanceNames:{angel:'👼 Angel card (toll-free once)',escape:'🗝️ Island escape card',salary:'💸 Next salary ×2',donation:'🎁 Everyone pays you 50',bonus:'💵 Bonus 200',tax:'🧾 Tax 150',island:'🏝️ Sent to the island',travel:'✈️ World Travel invite',expoMove:'🎪 Forced to Expo city',swap:'🔀 City swap!',downgrade:'📉 Rival building downgraded',upgrade:'🏗️ Free building upgrade'},winTypes:{triple:'Triple monopoly',line:'Line monopoly',tourism:'Tourism monopoly',bankruptcy:'Last survivor'}}};
+const PAWNS=['🦊','🐼','🐸','🦁'];
+let s=createState(),busy=false;
+const $=id=>document.getElementById(id);
+const t=()=>T[lang];
+const pname=i=>PAWNS[i]+' '+(i===0?t().you:t().bot+' '+i);
+const cname=tile=>lang==='ko'?tile.ko:tile.en;
+function log(msg){const el=$('log');el.innerHTML+=msg+'<br>';el.scrollTop=el.scrollHeight;}
+function posXY(i){ // 9x9 perimeter, start bottom-left, counterclockwise up? go right along bottom
+  if(i<9)return[8-i,8]; if(i<17)return[0,16-i]; if(i<25)return[i-16,0]; return[8,i-24];}
+function render(){
+  document.querySelectorAll('.tile').forEach(e=>e.remove());
+  const board=$('board');
+  s.board.forEach((tile,i)=>{
+    const[x,y]=posXY(i);const d=document.createElement('div');d.className='tile';
+    d.style.left=(x*11.11)+'%';d.style.top=(y*11.11)+'%';
+    if(s.players[s.turn].pos===i)d.classList.add('cur');
+    let inner='';
+    if(tile.type==='city'){
+      inner=`<div class="bar" style="background:${GROUP_COLORS[tile.group]}"></div><div class="nm">${tile.flag}${cname(tile)}${tile.tour?'⭐':''}</div><div class="pr">${tile.price}</div>`+
+      (tile.owner>=0?`<div class="own">${PAWNS[tile.owner]}</div><div class="bld">${'🏠'.repeat(Math.min(tile.level,3))}${tile.level===4?'🏰':''}</div><div class="pr">${tollOf(s,i)}</div>`:'')+
+      (tile.festival?`<div class="fest">🎉</div>`:'')+(s.expo.pos===i?`<div class="expo">×${s.expo.mult}</div>`:'');
+    }else{
+      const icons={start:'🏁',island:'🏝️',expo:'🎪',travel:'✈️',chance:'🃏',tax:'🧾'};
+      const names={start:lang==='ko'?'출발':'START',island:lang==='ko'?'무인도':'Island',expo:lang==='ko'?'엑스포':'Expo',travel:lang==='ko'?'세계여행':'Travel',chance:lang==='ko'?'찬스':'Chance',tax:lang==='ko'?'세금':'Tax'};
+      inner=`<div class="nm" style="font-size:13px">${icons[tile.type]}</div><div class="nm">${names[tile.type]}</div>`;
+    }
+    const pawns=s.players.filter(p=>p.alive&&p.pos===i).map(p=>PAWNS[p.i]).join('');
+    d.innerHTML=`<div class="in">${inner}<div class="pawns">${pawns}</div></div>`;
+    d.onclick=()=>tileInfo(i);
+    board.appendChild(d);
+  });
+  $('players').innerHTML=s.players.map(p=>`<div class="pc ${s.turn===p.i&&p.alive?'act':''} ${p.alive?'':'dead'}"><b>${pname(p.i)}</b><br>${t().cash} ${p.cash}<br>🏙️ ${ownedCities(s,p.i).length} ${p.angel?'👼'+p.angel:''}${p.escape?'🗝️'+p.escape:''}${p.island?'🏝️'+p.island:''}</div>`).join('');
+  $('subtitle').textContent=t().sub;$('rollBtn').textContent=t().roll;$('hint').textContent=t().hint;
+  $('turnInfo').textContent=s.over?`🏆 ${pname(s.winner)} ${t().win} (${t().winTypes[s.winType]})`:`${pname(s.turn)}${t().turn} · R${s.round}`;
+  $('rollBtn').disabled=busy||s.over||s.turn!==0;
+  $('langBtn').textContent=lang==='ko'?'EN':'한국어';
+}
+function tileInfo(i){const tile=s.board[i];if(tile.type!=='city')return;
+  showModal(`<h2>${tile.flag} ${cname(tile)}</h2><p>${lang==='ko'?tile.cko:tile.cen}${tile.tour?' ⭐':''}<br>${t().price} ${tile.price} · ${t().tollNow} ${tile.owner>=0?tollOf(s,i):'-'}<br>${t().owner}: ${tile.owner>=0?pname(tile.owner):t().none} · ${t().level[tile.level]}${tile.festival?'<br>'+t().fest:''}${s.expo.pos===i?'<br>🎪 ×'+s.expo.mult:''}</p>`,[{label:'OK',fn:()=>{}}]);}
+function showModal(html,buttons){
+  $('modalBox').innerHTML=html+'<div class="btns"></div>';
+  const box=$('modalBox').querySelector('.btns');
+  buttons.forEach(b=>{const btn=document.createElement('button');btn.textContent=b.label;
+    if(b.ghost)btn.className='ghost';btn.disabled=!!b.disabled;
+    btn.onclick=()=>{$('modal').style.display='none';b.fn&&b.fn();};box.appendChild(btn);});
+  $('modal').style.display='flex';
+}
+function pickCity(title,cities,cb,allowSkip=true){
+  $('modalBox').innerHTML=`<h2>${title}</h2>`+cities.map(c=>
+    `<button class="cityBtn" data-pos="${CITY_POS[c.ci]}">${c.flag} ${cname(c)} · ${t().level[c.level]} · ${t().tollNow} ${tollOf(s,CITY_POS[c.ci])}</button>`).join('')+
+    (allowSkip?`<div class="btns"><button class="ghost" id="skipPick">${t().skip}</button></div>`:'');
+  $('modal').style.display='flex';
+  $('modalBox').querySelectorAll('.cityBtn').forEach(b=>b.onclick=()=>{$('modal').style.display='none';cb(+b.dataset.pos);});
+  const sk=$('skipPick');if(sk)sk.onclick=()=>{$('modal').style.display='none';cb(-1);};
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function describe(ev){
+  ev.forEach(e=>{
+    const nm=pname(e.p);
+    if(e.k==='salary')log(`💸 ${nm} ${t().salary}${e.amt}`);
+    else if(e.k==='toll')log(`💰 ${nm} → ${pname(e.to)} ${t().toll} ${e.amt} (${cname(s.board[CITY_POS[e.ci]])})`);
+    else if(e.k==='angelUse')log(`👼 ${nm} ${t().toll} ${e.amt} 면제!`);
+    else if(e.k==='chance')log(`🃏 ${nm}: ${t().chanceNames[e.card]}`);
+    else if(e.k==='buy')log(`🏙️ ${nm} ${cname(s.board[CITY_POS[e.ci]])} ${t().buy} (${t().level[e.level]})`);
+    else if(e.k==='upgrade')log(`🏗️ ${nm} ${cname(s.board[CITY_POS[e.ci]])} → ${t().level[e.level]}`);
+    else if(e.k==='acquire')log(`🔑 ${nm} ${cname(s.board[CITY_POS[e.ci]])} ${t().acquire}!`);
+    else if(e.k==='expo')log(`🎪 ${nm} ${cname(s.board[CITY_POS[e.ci]])} ${t().expo} ×${e.mult}`);
+    else if(e.k==='island')log(`🏝️ ${nm} ${t().island}`);
+    else if(e.k==='tripleDouble')log(`🎲🎲🎲 ${nm} ${lang==='ko'?'트리플 더블! 무인도행':'Triple doubles! To the island'}`);
+    else if(e.k==='taxTile')log(`🧾 ${nm} ${t().tax} ${e.amt}`);
+    else if(e.k==='swap')log(`🔀 ${nm} ${cname(s.board[CITY_POS[e.a]])} ↔ ${cname(s.board[CITY_POS[e.b]])}`);
+  });
+}
+async function humanDecision(dec){
+  if(!dec||s.over)return;
+  const p=s.players[0],tile=s.board[dec.pos];
+  await new Promise(res=>{
+    if(dec.type==='buy'){
+      const btns=[];
+      for(let lv=0;lv<=4;lv++){const cost=tile.price+lv*buildCost(tile);
+        btns.push({label:`${t().level[lv]} ${cost}`,disabled:p.cash<cost,fn:()=>{if(applyBuy(s,p,dec.pos,lv))log(`🏙️ ${cname(tile)} ${t().buy} (${t().level[lv]})`);res();}});}
+      btns.push({label:t().skip,ghost:true,fn:res});
+      showModal(`<h2>${tile.flag} ${cname(tile)}</h2><p>${t().price} ${tile.price}${tile.festival?'<br>'+t().fest:''}${tile.tour?'<br>⭐ '+(lang==='ko'?'관광 수도 (인수 불가)':'Tourism capital (cannot be acquired)'):''}</p>`,btns);
+    }else if(dec.type==='upgrade'){
+      showModal(`<h2>${tile.flag} ${cname(tile)}</h2><p>${t().level[tile.level]} → ${t().level[tile.level+1]}<br>${buildCost(tile)}</p>`,
+        [{label:t().upgrade,disabled:p.cash<buildCost(tile),fn:()=>{applyUpgrade(s,p,dec.pos);res();}},{label:t().skip,ghost:true,fn:res}]);
+    }else if(dec.type==='acquire'){
+      showModal(`<h2>🔑 ${tile.flag} ${cname(tile)}</h2><p>${t().acquire}: ${dec.cost}</p>`,
+        [{label:`${t().acquire} ${dec.cost}`,disabled:p.cash<dec.cost,fn:()=>{if(applyAcquire(s,p,dec.pos))log(`🔑 ${cname(tile)} ${t().acquire}!`);res();}},{label:t().skip,ghost:true,fn:res}]);
+    }else if(dec.type==='expo'){
+      pickCity('🎪 '+t().expo,ownedCities(s,0),pos=>{if(pos>=0&&applyExpo(s,p,pos))log(`🎪 ${cname(s.board[pos])} ×${s.expo.mult}`);res();});
+    }else if(dec.type==='startBuild'){
+      pickCity('🏁 '+t().upgrade,ownedCities(s,0).filter(c=>c.level<4),pos=>{if(pos>=0)applyUpgrade(s,p,pos);res();});
+    }else res();
+  });
+  render();
+}
+async function animateMove(p,steps){
+  for(let i=0;i<steps;i++){p.pos=(p.pos+1)%32;render();await sleep(140);}
+}
+async function humanTurn(power){
+  busy=true;render();
+  const p=s.players[0],ev=[];
+  if(p.travelNext){
+    p.travelNext=false;
+    if(p.cash>=TRAVEL_COST){
+      const target=await new Promise(res=>pickCity('✈️ '+t().travel+' (100)',s.board.filter(x=>x.type==='city'),res));
+      if(target>=0){const dec=applyTravel(s,p,target,ev);describe(ev);render();await humanDecision(dec);return endHuman();}
+    }
+  }
+  if(p.island>0){
+    const choice=await new Promise(res=>{
+      const btns=[{label:t().waitRoll,fn:()=>res('roll')}];
+      if(p.escape>0)btns.unshift({label:t().escapeCard,fn:()=>res('card')});
+      if(p.cash>=ISLAND_FEE)btns.unshift({label:t().escapeFee,fn:()=>res('fee')});
+      showModal(`<h2>🏝️ ${t().islandQ}</h2><p>${p.island} ${lang==='ko'?'턴 남음':'turns left'}</p>`,btns);});
+    if(choice==='card'){p.escape--;p.island=0;}
+    else if(choice==='fee'){pay(s,p,ISLAND_FEE);p.island=0;}
+    else{
+      const r=gaugeRoll(s.rng,power);showDice(r);
+      log(`🎲 ${pname(0)} ${r.d1}+${r.d2}=${r.sum}`);
+      if(r.double){p.island=0;const from=p.pos;await animateMove(p,r.sum);if(from+r.sum>=32){p.cash+=300;log('💸 '+t().salary+'300');}describe(ev);
+        await humanDecision(landing(s,p,ev));describe(ev);}
+      else p.island--;
+      return endHuman();
+    }
+  }
+  let again=true;
+  while(again&&p.alive&&!s.over){
+    again=false;
+    const r=gaugeRoll(s.rng,power);showDice(r);
+    log(`🎲 ${pname(0)} ${r.d1}+${r.d2}=${r.sum}${r.double?' DOUBLE!':''}`);
+    if(r.double){p.doubles++;if(p.doubles>=3){p.pos=8;p.island=3;p.doubles=0;log('🏝️ '+t().island);render();break;}again=true;}
+    else p.doubles=0;
+    const from=p.pos;await animateMove(p,r.sum);
+    if(from+r.sum>=32){const sal=300*(p.salaryBoost?2:1);p.salaryBoost=false;p.cash+=sal;log(`💸 ${t().salary}${sal}`);}
+    const ev2=[];const dec=landing(s,p,ev2);describe(ev2);render();
+    await humanDecision(dec);checkWin(s);render();
+    if(again&&!s.over){power=await waitGauge();}
+  }
+  p.doubles=0;endHuman();
+}
+function moveSalaryCheck(p,steps,ev){/* salary handled in animate path for island escape */}
+function showDice(r){$('dice').textContent=r.d1+'+'+r.d2;
+  if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred(r.double?'heavy':'light');}
+async function endHuman(){
+  render();
+  if(s.over)return gameOver();
+  nextTurn(s);render();
+  while(s.turn!==0&&!s.over){
+    await sleep(650);
+    const cur=s.turn,ev=aiTurn(s);
+    const roll=ev.find(e=>e.k==='roll'||e.k==='islandRoll');
+    if(roll){showDice(roll);log(`🎲 ${pname(cur)} ${roll.d1}+${roll.d2}=${roll.sum}${roll.double?' DOUBLE!':''}`);}
+    describe(ev);render();
+    if(!s.players[0].alive&&!s.over){log('💀 '+(lang==='ko'?'파산! 봇들 경기를 관전합니다':'Bankrupt! Watching bots'));}
+  }
+  busy=false;render();
+  if(s.over)gameOver();
+}
+function gameOver(){
+  busy=false;render();
+  showModal(`<h2>🏆 ${pname(s.winner)} ${t().win}</h2><p>${t().winTypes[s.winType]}</p>`,
+    [{label:t().again,fn:()=>{s=createState();$('log').innerHTML='';render();}}]);
+}
+/* gauge hold-release */
+let gaugeTimer=null,gaugeVal=0,gaugeDir=1,gaugeResolve=null;
+function waitGauge(){
+  return new Promise(res=>{gaugeResolve=res;$('rollBtn').disabled=false;});
+}
+function startGauge(e){
+  if(busy&&!gaugeResolve)return;if(s.turn!==0||s.over)return;
+  e.preventDefault();gaugeVal=0;gaugeDir=1;
+  clearInterval(gaugeTimer);
+  gaugeTimer=setInterval(()=>{gaugeVal+=gaugeDir*2.2;if(gaugeVal>=100){gaugeVal=100;gaugeDir=-1;}if(gaugeVal<=0){gaugeVal=0;gaugeDir=1;}
+    $('gauge').style.width=gaugeVal+'%';},16);
+}
+function stopGauge(e){
+  if(!gaugeTimer)return;clearInterval(gaugeTimer);gaugeTimer=null;
+  const power=gaugeVal;$('gauge').style.width='0%';
+  if(gaugeResolve){const r=gaugeResolve;gaugeResolve=null;r(power);}
+  else if(!busy)humanTurn(power);
+}
+$('rollBtn').addEventListener('pointerdown',startGauge);
+$('rollBtn').addEventListener('pointerup',stopGauge);
+$('rollBtn').addEventListener('pointerleave',stopGauge);
+$('langBtn').onclick=()=>{lang=lang==='ko'?'en':'ko';render();};
+$('helpBtn').onclick=()=>showModal(t().help,[{label:'OK',fn:()=>{}}]);
+render();
+log((lang==='ko'?'🎉 축제 수도 3곳: ':'🎉 Festival capitals: ')+s.board.filter(x=>x.type==='city'&&x.festival).map(cname).join(', '));
+</script></body></html>
