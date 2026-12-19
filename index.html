@@ -616,6 +616,12 @@ header{gap:6px}header button{padding:8px 10px;font-size:13px}
 .token{box-shadow:0 4px 0 #00000055,0 7px 9px #0009,inset 0 -4px 6px #0006,inset 0 2px 3px #fff}
 .tile .in{transform:translateZ(0)}
 @media(max-width:520px){header h1{font-size:18px}.tile .nm{font-size:7.4px}}
+
+/* turn banner + purchase cards */
+#turnBanner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.8);z-index:25;background:linear-gradient(180deg,#ffe066,#ffb703);color:#5a3800;font-weight:900;font-size:24px;padding:16px 30px;border-radius:22px;box-shadow:0 18px 40px #000a,inset 0 2px 0 #fff;opacity:0;pointer-events:none;transition:.25s}
+#turnBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#modal .btns button{background:linear-gradient(180deg,#fff,#cfe4fb);color:#16324f;box-shadow:0 4px 0 #8fb0d4;padding:14px 8px}
+#modal .btns button:first-child{background:linear-gradient(180deg,#ffe066,#ffb703);box-shadow:0 4px 0 #b25f00}
 `;document.head.appendChild(style);
 function skyline(ci,color){let r=ci*37+11;const rnd=()=>{r=(r*1103515245+12345)%2147483648;return r/2147483648;};
  let rects='';let x=0;while(x<100){const w=9+rnd()*13,h=22+rnd()*62;rects+=`<rect x="${x}" y="${100-h}" width="${w}" height="${h}" rx="1.5"/>`;if(rnd()>.55)rects+=`<circle cx="${x+w/2}" cy="${100-h-4}" r="3.2"/>`;x+=w+2;}
@@ -753,6 +759,10 @@ function openStart(){
  ov.querySelector('#startBtn').onclick=()=>{ov.remove();scoreSubmitted=false;applyDifficulty();render();
   if(!localStorage.getItem('cv_seen'))openTutorial(0);};
 }
+(function(){const b=document.createElement('div');b.id='turnBanner';document.body.appendChild(b);let last=-1;
+ const _r=render;render=function(){_r();if(s.turn!==last&&!s.over&&!document.getElementById('startOverlay')){last=s.turn;
+  b.textContent=(s.turn===0?'⭐ ':'')+pname(s.turn)+t().turn;b.classList.add('show');
+  setTimeout(()=>b.classList.remove('show'),1100);}};})();
 render();showDice({d1:3,d2:5,double:false});const _q=new URLSearchParams(location.search);if(_q.get('lang')&&T[_q.get('lang')]){lang=_q.get('lang');render();}if(!_q.get('shot'))openStart();
 </script>
 <script>
