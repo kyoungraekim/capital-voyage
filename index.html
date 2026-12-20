@@ -1217,4 +1217,58 @@ bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{
 });
 })();
 </script>
+
+<style>
+/* ===== Mobile overlap + i18n fix (2026-12-20) ===== */
+@media(max-width:600px){
+ body{padding-bottom:196px!important;overflow-x:hidden}
+ header{padding:6px 8px}header h1{font-size:17px}header .sub{font-size:10px}header button{padding:6px 8px!important;font-size:12px}
+ #wrap{padding:0 6px 8px}
+ #board{border-width:3px!important;border-radius:18px!important}
+ .tile{padding:1.5px}.tile .nm{font-size:7px!important;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .tile .pr{font-size:7px}.tile .bar{height:6px}
+ #center{left:12.2%;top:12.2%;width:75.6%;height:75.6%;gap:4px;padding:5px}
+ #turnInfo{font-size:12.5px!important;max-width:98%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 9px}
+ #dice{transform:scale(.92);min-height:46px}.die{width:44px!important;height:44px!important}
+ #hint{display:none}
+ #ownerLegend{flex-wrap:nowrap!important;overflow-x:auto;justify-content:flex-start!important;padding:2px 1px;scrollbar-width:none}
+ #ownerLegend::-webkit-scrollbar{display:none}#ownerLegend .lg{flex:0 0 auto}
+ #players{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px;margin:6px 0}
+ #players .pc{position:static!important;width:auto!important;min-width:0;padding:6px 5px!important;font-size:10.5px!important;line-height:1.3;transform:none!important}
+ #players .pc.act{transform:none!important}
+ #players .pc .ava{width:22px;height:22px;vertical-align:-6px}
+ #players .pc b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;margin-top:2px}
+ #log{height:82px;font-size:11.5px}
+ #gaugeWrap{left:8px!important;right:8px;transform:none!important;width:auto!important;bottom:126px!important;height:20px}
+ #rollBtn{left:8px!important;right:104px;transform:none!important;width:auto!important;bottom:62px!important;height:56px;padding:8px 6px!important;font-size:16px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #rollBtn:active{transform:translateY(4px)!important}
+ #autoBtn{right:8px!important;width:88px;bottom:62px!important;height:56px;padding:8px 4px!important;font-size:13px!important;white-space:nowrap}
+ #tabBar button{min-width:0;font-size:11px}#tabBar button span{font-size:19px}
+ .mpBtns{grid-template-columns:repeat(3,minmax(0,1fr))}.mpBtns button{font-size:12.5px;padding:12px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .startCard{padding:16px 14px}.startCard h1{font-size:32px}
+}
+</style>
+<script>
+/* ===== MP/tab i18n fix ===== */
+(function(){
+const MP_T={
+ko:{auto:'자동매칭',create:'방 만들기',join:'코드 입장',lobby:'로비',shop:'상점',rank:'랭킹',mp:'멀티',help:'도움',finding:'플레이어를 찾는 중…<br>15초 안에 안 모이면 AI가 채워요',cancel:'취소',share:'친구에게 이 코드를 알려주세요',waiting:'대기 중…',startAi:'▶ 시작 (빈자리 AI)',room:'방 만들기',lobbyRoom:'대기실',joinTitle:'코드 입장',codePh:'방 코드 6자리',enter:'입장'},
+en:{auto:'Auto Match',create:'Create Room',join:'Join Code',lobby:'Lobby',shop:'Shop',rank:'Ranking',mp:'Multi',help:'Help',finding:'Finding players…<br>AI fills empty seats after 15s',cancel:'Cancel',share:'Share this code with friends',waiting:'Waiting…',startAi:'▶ Start (AI fills)',room:'Create Room',lobbyRoom:'Waiting Room',joinTitle:'Join with Code',codePh:'6-digit room code',enter:'Join'},
+hi:{auto:'ऑटो मैच',create:'रूम बनाएँ',join:'कोड से जुड़ें',lobby:'लॉबी',shop:'दुकान',rank:'रैंकिंग',mp:'मल्टी',help:'मदद',finding:'खिलाड़ी खोज रहे हैं…<br>15 सेकंड बाद AI भरेगा',cancel:'रद्द करें',share:'यह कोड दोस्तों को भेजें',waiting:'प्रतीक्षा…',startAi:'▶ शुरू (AI भरेगा)',room:'रूम बनाएँ',lobbyRoom:'प्रतीक्षा रूम',joinTitle:'कोड से जुड़ें',codePh:'6-अंकों का कोड',enter:'जुड़ें'},
+ru:{auto:'Автопоиск',create:'Создать',join:'По коду',lobby:'Лобби',shop:'Магазин',rank:'Рейтинг',mp:'Мульти',help:'Помощь',finding:'Ищем игроков…<br>Через 15 с места займёт ИИ',cancel:'Отмена',share:'Отправьте код друзьям',waiting:'Ожидание…',startAi:'▶ Старт (ИИ)',room:'Создать комнату',lobbyRoom:'Комната ожидания',joinTitle:'Вход по коду',codePh:'Код из 6 символов',enter:'Войти'},
+id:{auto:'Cari Cepat',create:'Buat Room',join:'Kode Room',lobby:'Lobi',shop:'Toko',rank:'Peringkat',mp:'Multi',help:'Bantuan',finding:'Mencari pemain…<br>AI mengisi setelah 15 detik',cancel:'Batal',share:'Bagikan kode ini ke teman',waiting:'Menunggu…',startAi:'▶ Mulai (AI)',room:'Buat Room',lobbyRoom:'Ruang Tunggu',joinTitle:'Masuk dengan Kode',codePh:'Kode 6 karakter',enter:'Masuk'},
+pt:{auto:'Partida Rápida',create:'Criar Sala',join:'Entrar Código',lobby:'Lobby',shop:'Loja',rank:'Ranking',mp:'Multi',help:'Ajuda',finding:'Procurando jogadores…<br>IA completa após 15s',cancel:'Cancelar',share:'Compartilhe o código',waiting:'Aguardando…',startAi:'▶ Começar (IA)',room:'Criar Sala',lobbyRoom:'Sala de Espera',joinTitle:'Entrar com Código',codePh:'Código de 6 caracteres',enter:'Entrar'}};
+const mt=()=>MP_T[lang]||MP_T.en;
+function applyMpI18n(){
+ const t=mt();
+ const set=(id,txt)=>{const e=document.getElementById(id);if(e)e.textContent=txt;};
+ set('mpAuto','🌐 '+t.auto);set('mpCreate','🏠 '+t.create);set('mpJoin','🔑 '+t.join);
+ const icons={lobby:'🏠',shop:'⭐',rank:'🏆',mp:'🌐',help:'📖'};
+ document.querySelectorAll('#tabBar button').forEach(b=>{const k=b.dataset.t;if(t[k])b.innerHTML='<span>'+icons[k]+'</span>'+t[k];});
+}
+const _rMp=render;render=function(){_rMp();applyMpI18n();};
+new MutationObserver(applyMpI18n).observe(document.body,{childList:true,subtree:false});
+applyMpI18n();setTimeout(applyMpI18n,300);
+})();
+</script>
 </body></html>
